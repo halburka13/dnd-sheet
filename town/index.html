@@ -207,6 +207,10 @@ details *{box-sizing:border-box} /* content inside <details> doesn't inherit box
   .ps-hd{display:flex;gap:12px;align-items:center} .ps-hd img{width:80px;height:80px;border-radius:50%;object-fit:cover}
   .ps-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0} .ps-row div{border:1px solid #999;border-radius:6px;padding:4px 8px;text-align:center;min-width:70px} .ps-row b{display:block;font-size:18px} .ps-row span{font-size:10px}
 }
+.savegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.savebtn{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:8px 4px;min-height:64px;text-align:center}
+.savebtn span{display:block;font-size:13px;color:var(--muted)} .savebtn b{display:block;font-family:var(--display);font-size:28px;line-height:1.1}
+.savebtn.prof{border-color:var(--hex)} .savebtn.prof span{color:var(--hex)}
 .effects{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .effect{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--panel2);font-size:14px}
 .rb-types{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
@@ -1166,6 +1170,12 @@ function renderCombat(){
     <h3>Exhaustion</h3>
     <div class="row"><div class="pips">${[1,2,3,4,5,6].map(i=>`<button class="pip fail ${S.exhaustion>=i?"on":""}" data-a="exh" data-i="${i}" aria-label="Exhaustion level ${i}">${i}</button>`).join("")}</div>
       <span class="muted small">${S.exhaustion?["","Disadvantage on ability checks","Speed halved","Disadvantage on attacks and saves","HP maximum halved","Speed 0","Death"][S.exhaustion]:"None"}</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Saving throws ${Number(S.saveBonus||0)?`<span class="muted small" style="font-family:var(--body);font-weight:400">includes ${sgn(Number(S.saveBonus))} from items</span>`:""}</h2>
+    <div class="savegrid">${ABILS.map(([k,l])=>`<button class="savebtn ${S.saves[k]?"prof":""}" data-a="rollCheck" data-k="save:${k}" aria-label="Roll ${l} save"><span>${k.toUpperCase()}${S.saves[k]?" ●":""}</span><b>${sgn(checkMod("save",k))}</b></button>`).join("")}</div>
+    <p class="muted small" style="margin-bottom:0">Tap to roll. ● = proficient. Conditions like Restrained are applied automatically.</p>
   </section>
 
   <section class="card">

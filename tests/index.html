@@ -140,6 +140,7 @@ function tests(w){
   g("S.conditions=['Restrained'];");
   eq("Restrained: disadvantage on Dex saves only", g("[condMode('save','dex').mode,condMode('save','wis').mode]"), ["dis","normal"]);
   g("S.conditions=[];");
+  g("tab='combat'; render();"); eq("Combat tab shows all six saves", g("document.querySelectorAll('.savebtn').length"), 6);
   g("S.saveBonus=1;"); eq("Bonus to all saves (Ring of Protection) adds to every save", g("[checkMod('save','con'),checkMod('save','str')]"), [3+4+1,-3+1]); g("S.saveBonus=0;");
 
   // ---- potions and the dice roller ----
