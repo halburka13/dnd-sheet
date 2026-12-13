@@ -872,7 +872,7 @@ function printSheet(){
   const html=`<div class="ps">
     <div class="ps-hd">${S.portrait?`<img src="${S.portrait}" alt="">`:""}<div><h1>${esc(S.name)}</h1><p>${esc([S.race,S.classes,S.background,S.alignment].filter(Boolean).join(" · "))}</p></div></div>
     <div class="ps-row">${[["HP",S.hp.max],["AC",S.ac],["Speed",S.speed],["Init",sgn(mod(S.abil.dex)+Number(S.initMisc||0))],["Prof",`+${S.prof}`],["Passive Perception",10+mod(S.abil.wis)+S.prof*(S.skills.perception||0)]].map(([l,v])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join("")}</div>
-    <div class="ps-row">${ABILS.map(([k,l])=>`<div><b>${sgn(mod(S.abil[k]))}</b><span>${l} ${S.abil[k]}${S.saves[k]?" · save "+sgn(mod(S.abil[k])+S.prof):""}</span></div>`).join("")}</div>
+    <div class="ps-row">${ABILS.map(([k,l])=>`<div><b>${sgn(mod(S.abil[k]))}</b><span>${l} ${S.abil[k]}${S.saves[k]||S.saveBonus?" · save "+sgn(checkMod("save",k)):""}</span></div>`).join("")}</div>
     <p><strong>Skills:</strong> ${esc(sk||"none")}</p>
     <h2>Attacks</h2>${S.attacks.map(a=>`<p><strong>${esc(a.name)}</strong> ${esc(a.bonus)} · ${esc(a.dmg)}${a.note?` <em>${esc(a.note)}</em>`:""}</p>`).join("")||"<p>None</p>"}
     ${S.kin?`<h2>Impulses (DC ${kinStats().dc})</h2>${S.kin.impulses.map(x=>`<p><strong>${esc(x.name)}</strong> (${esc(x.el)} ${ORD[x.lvl]||x.lvl}, ${esc(x.type)}) ${esc([x.act,x.range,x.dmg].filter(Boolean).join(" · "))}</p>`).join("")}`:""}
@@ -922,7 +922,7 @@ function spellDmgModal(i){
 }
 function checkMod(kind,k){
   if(kind==="abil") return mod(S.abil[k]);
-  if(kind==="save") return mod(S.abil[k])+(S.saves[k]?S.prof:0);
+  if(kind==="save") return mod(S.abil[k])+(S.saves[k]?S.prof:0)+Number(S.saveBonus||0); // saveBonus: e.g. Ring or Cloak of Protection
   const sk=SKILLS.find(s=>s[0]===k); return mod(S.abil[sk[2]])+S.prof*(S.skills[k]||0);
 }
 function rollCheck(kind,k){
@@ -1362,7 +1362,8 @@ function renderCharacter(){
   </section>
   <section class="card">
     <h2>Saving throws</h2>
-    <div class="list">${ABILS.map(([k,l])=>{const p=!!S.saves[k];return `<div class="li"><button class="dot ${p?"on":""}" data-a="save" data-k="${k}" aria-label="Toggle proficiency"></button><span class="n">${l}</span><button class="v rollv" data-a="rollCheck" data-k="save:${k}" aria-label="Roll ${l} save">${sgn(mod(S.abil[k])+(p?S.prof:0))}</button></div>`}).join("")}</div>
+    <div class="list">${ABILS.map(([k,l])=>{const p=!!S.saves[k];return `<div class="li"><button class="dot ${p?"on":""}" data-a="save" data-k="${k}" aria-label="Toggle proficiency"></button><span class="n">${l}</span><button class="v rollv" data-a="rollCheck" data-k="save:${k}" aria-label="Roll ${l} save">${sgn(checkMod("save",k))}</button></div>`}).join("")}</div>
+    <label class="row small muted" style="margin-top:8px">Bonus to all saves (magic items) <input class="in num" type="number" data-b="saveBonus" value="${Number(S.saveBonus||0)}" style="width:56px"></label>
     <h3>Passive perception: ${pp}</h3>
   </section>
   <section class="card">
