@@ -55,3 +55,9 @@ create or replace function public.touch_row() returns trigger language plpgsql s
 begin new.updated_at = now(); if tg_op = 'UPDATE' then new.owner = old.owner; end if; return new; end $$;
 create trigger characters_touch before update on public.characters for each row execute function public.touch_row();
 create trigger towns_touch      before update on public.towns      for each row execute function public.touch_row();
+
+-- Keep-awake: called twice a week by .github/workflows/keepalive.yml so the free project isn't paused.
+create or replace function public.keepalive() returns timestamptz
+language sql stable security invoker set search_path = '' as $$ select now() $$;
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;

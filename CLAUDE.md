@@ -64,6 +64,7 @@ Two people use Claude on this repo. Work out which one from the session (the git
 - `towns`: readable by owner and members, updatable by owner and editors. A trigger keeps `owner` immutable.
 - `town_members (town_id, user_id, role editor|viewer)`.
 - `private.town_access(uuid)`: security definer in a **non-exposed** schema, used by policies to avoid RLS recursion.
+- `public.keepalive()`: returns `now()`, callable by anon. `.github/workflows/keepalive.yml` calls it twice a week so the free project doesn't pause. GitHub turns off scheduled workflows after 60 days without commits; re-enable it on the Actions tab if that happens.
 - `character_sheets`: legacy v1 table, read-only backup. Don't write to it or drop it without asking.
 - Use the Supabase MCP for schema changes (`apply_migration`), then run security advisors. Never put the service-role key in client code. The publishable key in `config.js` is meant to be public.
 

@@ -75,7 +75,7 @@ If you change `index.html` yourself, run `python build-town.py` before committin
 
 - **The town address shows the character sheet:** use the address with a slash at the end (`/dnd-sheet/town/`) and refresh once. This was fixed in v4. Open the character app twice after updating so the fix takes over.
 - **An update doesn't appear:** close the app completely and open it again. Still nothing? Open the address in a Chrome tab and refresh twice.
-- **Sync stopped working after a break:** free Supabase projects pause after about a week without use. Sign in at supabase.com and press **Restore project**. The apps keep working offline in the meantime and catch up afterwards.
+- **Sync stopped working after a break:** a GitHub job (“Keep Supabase awake”, on the repo’s Actions tab) now pings the database twice a week so this shouldn’t happen. If it still does: free Supabase projects pause after about a week without use. Sign in at supabase.com and press **Restore project**. The apps keep working offline in the meantime and catch up afterwards.
 - **"Sync isn't set up":** `config.js` is missing its project URL or key. It's already filled in for this project, so re-upload it if it was replaced.
 - **Last resort reset:** first check the Sync tab says **Synced**. Then in Chrome go to ⋮ → **Settings** → **Site settings** → **All sites** → **halburka13.github.io** → **Delete data**, and sign in again. Everything downloads from your account.
 

@@ -1,0 +1,29 @@
+# Keeps the free Supabase project awake. Free projects pause after about a week
+# without database activity; this calls public.keepalive() (it just returns the
+# time, reads and changes no data) twice a week. The key is the app's public
+# publishable key from config.js, so no secrets are needed.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 6 * * 1,4"   # Mondays and Thursdays, 06:17 UTC
+  workflow_dispatch:          # "Run workflow" button on the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call keepalive
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o out.txt -w "%{http_code}" -m 30 -X POST \
+              -H "apikey: sb_publishable_kpTS1p4YxnBamzkEFciFXA_5NLZFhkW" \
+              -H "Content-Type: application/json" -d '{}' \
+              "https://jxhmfqjrlcwkvunzyuwl.supabase.co/rest/v1/rpc/keepalive")
+            echo "Attempt $i: HTTP $code $(cat out.txt)"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "Supabase did not answer. If the project is paused, restore it on supabase.com." >&2
+          exit 1
