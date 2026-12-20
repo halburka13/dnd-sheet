@@ -99,3 +99,7 @@ Keep the app login in a password manager such as Samsung Pass or Google Password
 | `manifest.webmanifest`, `icon-*.png` | App name and icons for installing |
 | `supabase-setup.sql` | Database tables and access rules (already applied) |
 | `DEVELOPER.md` | Technical notes on how the apps and sync work, for the GM |
+| `docs/GM-SETUP.md` | How the GM gets set up to change the town app with Claude |
+| `docs/TOWN-APP.md` | How the town app works and how to add town features (for the GM and Claude) |
+| `tests/` | Rule checks for the app: open `/tests/` in a browser, all must pass |
+| `CLAUDE.md` | Instructions Claude reads automatically when working on this repo |

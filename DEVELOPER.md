@@ -1,5 +1,7 @@
 # Developer notes (for the GM)
 
+Want to change the town app (yourself or with Claude)? Start with [`docs/GM-SETUP.md`](docs/GM-SETUP.md), then [`docs/TOWN-APP.md`](docs/TOWN-APP.md).
+
 A static PWA hosted on GitHub Pages, with Supabase (Postgres + Auth) as the sync backend. There's no build step: plain HTML/JS in `index.html`, a vendored `supabase.js` UMD bundle (supabase-js 2.118.0), and a service worker.
 
 ## Files

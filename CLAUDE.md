@@ -8,24 +8,24 @@ Two offline-first PWAs for a D&D 5e (2014 rules) campaign, hosted on GitHub Page
 
 Sync backend: Supabase project **`jxhmfqjrlcwkvunzyuwl`** (Postgres + Auth, email/password, sign-ups disabled; users are created in the dashboard).
 
-## About the user
-- The owner is a mechanical engineering undergrad, not a web developer. Explain changes in plain language, give exact commands, and say which device steps (tablet, browser) are needed after a deploy.
-- The main device is a Samsung Galaxy Tab S10 FE (Android, Chrome).
-- The GM is a CENG grad student and may read `DEVELOPER.md` or contribute. **The GM may also use Claude on this repo:** the "Campaign" and "Character data" sections below are written for that too.
+## Who you're working with
+Two people use Claude on this repo. Work out which one from the session (the git user, or ask once if unclear):
+- **The owner / player** (GitHub `halburka13`): a mechanical engineering undergrad, not a web developer. Explain changes in plain language, give exact commands, and say which device steps (tablet, browser) are needed after a deploy. Main device: Samsung Galaxy Tab S10 FE (Android, Chrome). Owner sessions commit and **push straight to `main`** without asking (see Workflow).
+- **The GM** (a CENG grad student): usually here to change the **town app**. Read [`docs/TOWN-APP.md`](docs/TOWN-APP.md) before changing town code; the GM's own setup steps are in [`docs/GM-SETUP.md`](docs/GM-SETUP.md). GM sessions **never push to `main`**: work on a branch, run the tests, then push the branch and open a pull request for the owner to merge. Don't change character code or character data in a GM session unless the GM explicitly asks, and say so in the pull request. The GM has no Supabase dashboard access: put any needed SQL in the pull request for the owner.
 - Character data lives in Supabase, not in code. `DEFAULT` in `index.html` is only the v1 seed and is used for legacy migration.
 
-## Campaign (what the player has, as of 2026-11-27)
+## Campaign (what the player has, as of 2026-12-20; the party is level 10)
 - **Party:** Galesh (player), a Chronurgy wizard, a dragon-themed circle druid, a shadow monk. Galesh and the kineticist are the same player and are **not played at the same time**.
-- **Town:** one shared town, **Evermore** (towns table, owner = the player). The GM can be given access with Town → Share.
-- **Galesh Nesta:** Changeling, Warlock 3 (Hexblade, Pact of the Blade) / Wizard 6 (**Bladesinging**), plus spells from a lost Magic Initiate (Sorcerer) item. Proficiency +4. Weapons: **hand crossbow** (Hex Warrior, Cha) and a **one-handed warhammer** as pact weapon (Cha). Features include Bladesong (4/long rest), Extra Attack, Training in War and Song. Plans to take **Crossbow Expert** at the next level (Warlock 4) for a bonus-action hand crossbow shot.
-- **“Unnamed kineticist”** (name still to be chosen): Custom Lineage (darkvision), Folk Hero, **Kineticist 9** from the homebrew below, **Weaver** subclass, **Fire main / Air second**. Str 12, Dex 20, Con 20, Int 14, Wis 16, Cha 16. HP 101 (rolled), AC 17 (studded leather). Feats: **Slasher** (level 1, +1 Dex), **Lucky** (level 8); +2 Dex at level 4. Impulse DC 17, impulse attack +9, blasts +9 / 1d8+5, 2 per action.
+- **Town:** one shared town, **Evermore** (towns table, owner = the player). The GM gets access with Town → Share (see `docs/GM-SETUP.md`).
+- **Galesh Nesta:** Changeling, **Warlock 4** (Hexblade, Pact of the Blade) / **Wizard 6** (Bladesinging), plus spells from a lost Magic Initiate (Sorcerer) item. Proficiency +4, HP 82. Weapons: **hand crossbow** (Hex Warrior, Cha) and a **one-handed warhammer** as pact weapon (Cha). Features include Bladesong (4/long rest), Extra Attack, Training in War and Song, **Crossbow Expert** (Warlock 4 feat: bonus-action hand crossbow shot). Warlock 4's new cantrip and spell are not picked yet.
+- **“Unnamed kineticist”** (name still to be chosen): Custom Lineage (darkvision), Folk Hero, **Kineticist 10** from the homebrew below, **Weaver** subclass, **Fire main / Air second / Water third** (Third Gate). Str 12, Dex 20, Con 20, Int 14, Wis 16, Cha 16. HP 113 (rolled), AC 18 (studded leather + Ring of Protection). Feats: **Slasher** (level 1, +1 Dex), **Lucky** (level 8); +2 Dex at level 4. **Ring of Protection** (attuned): +1 AC and +1 all saves (`saveBonus`). Impulse DC 17, impulse attack +9, blasts +9 / 1d8+5, 2 per action. 11 impulses, including Torrent in the Blood and Rising Hurricane from Third Gate.
 - **Kineticist homebrew:** class https://homebrewery.naturalcrit.com/share/3F3ghSEF-m5j , impulse list https://homebrewery.naturalcrit.com/share/67acIrX07oMQ (use `/source/` instead of `/share/` to read the raw markdown).
 - **GM rulings so far:**
   - A Weaver can learn **any impulse from any of their elements** whenever they gain a new impulse (not only the two level-1 impulses from Second Gate).
   - Impulses **don’t count as spells** for feats and their prerequisites (Elemental Adept, Spell Sniper, War Caster…). They still count as spells for Counterspell, Dispel Magic and Detect Magic, as the homebrew says.
   - Bladesinger Extra Attack: **only one** of the two attacks can be replaced by a cantrip (RAW). The app enforces this.
   - 2014 rules otherwise; all official books allowed, flying races allowed.
-- **Open questions for the GM:** does Ash Strider get the +5 fire Impulse Junction damage; can the Loxodon-style “trunk as free hand” idea be ignored (it was dropped); gold and magic items for the kineticist.
+- **Open questions for the GM:** does Ash Strider (Air/Fire composite) get the +5 fire Impulse Junction damage (the app currently says no); gold for the kineticist.
 
 ## Character data (fields beyond the basics)
 - `kin` (kineticist only): `{abil, blastAbil, ilvl, aura, stance, gather, blast:{dice,count,range}, auraNote, impulses:[{name, el, lvl, type: Stance|Basic|Surge|Complex, act, range, dmg, text, c}]}`. Shows the Impulses tab and the Aura button. Surge/Complex = overflow (aura off; locked for the rest of the round in combat).
@@ -36,7 +36,8 @@ Sync backend: Supabase project **`jxhmfqjrlcwkvunzyuwl`** (Postgres + Auth, emai
 - Kineticist impulses with `base`/`up`/`every`/`save` get `dmg` at the current impulse level (+ Con when `kin.junction` matches the element). `IMPULSES` in `index.html` is the full homebrew list (short paraphrases) behind the “Learn impulse” picker, filtered by `kin.elements`; `kin.bonusKnown` adds to impulses known (Second Gate).
 - Also on characters: `quests`, `npcs`, `sessions` (Notes tab), `portrait` (256 px JPEG data URL), `agathys` (Armor of Agathys cold damage while its temp HP last). Conditions and exhaustion change d20 rolls automatically (`condMode`).
 - `S.marks = {hex, curse}`: the current target is Hexed (+1d6 necrotic per hit) / Cursed (+prof damage, crit on 19–20). `S.effects = [{name, rounds}]` count down on Next turn.
-- Town: `projects[].income` is added per turn when the project is Done; `initiative = [{name, init}]` (players are added when they start combat); `events = [{text}]` for the random event roll.
+- Town: `projects[].income` is added per turn when the project is Done; `initiative = [{name, init}]` (players are added when they start combat); `events = [{text}]` for the random event roll. Full town document and code map: [`docs/TOWN-APP.md`](docs/TOWN-APP.md).
+- `S.saveBonus`: flat bonus to all saving throws from items (Ring/Cloak of Protection).
 - `S.combat` = current turn tracker state `{on, round, action, bonus, reaction, move, atk, atkKind, cantripSwap, gather, auraLock, init}`. Past combats are **not** kept (`combats` is set to `null`). `S.rollMode` = `normal|adv|dis`.
 - Attack lines (`attacks`) are weapons/blasts only; cantrips are cast from the Spells list. Attack rolls are two-phase: roll to hit, then the player taps Hit or Miss before damage is rolled.
 - **Sync caveat:** `merge3` treats a key missing on one side as “keep the other side”, so **deleting a key never syncs**. To clear a field, set it to `null` (or an empty array). Arrays are merged as whole values.
@@ -71,7 +72,9 @@ Sync backend: Supabase project **`jxhmfqjrlcwkvunzyuwl`** (Postgres + Auth, emai
 - **Deploy:** commit and push to `main`. GitHub Pages publishes in about 1 minute.
 - **When to bump caches:** bump `CACHE` in `sw.js` (and `town/sw.js`) whenever the service worker logic changes or you need devices to drop stale files.
 - **After a deploy, tell the user:** open the app twice on each device.
-- **Pushing:** the user wants finished, tested changes committed and pushed to `main` without asking first. Summarize what was pushed afterwards.
+- **Pushing (owner):** the owner wants finished, tested changes committed and pushed to `main` without asking first. Summarize what was pushed afterwards.
+- **Pushing (GM or anyone else):** branch named after the change (e.g. `town-weather`), commit, push the branch, open a pull request to `main` with a short plain-language summary and what was tested. Don't merge it yourself.
+- **Town changes:** follow the recipe in [`docs/TOWN-APP.md`](docs/TOWN-APP.md); always commit `index.html` and the regenerated `town/index.html` together.
 
 ## Conventions
 - Keep everything in single files with no bundler. External scripts are only allowed if vendored.
