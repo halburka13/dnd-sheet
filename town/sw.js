@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app on the device.
-const CACHE = "town-manager-v3";
-const SHELL = ["./", "./index.html", "../config.js", "../supabase.js", "./manifest.webmanifest",
+const CACHE = "town-manager-v4";
+const SHELL = ["./", "./index.html", "./sounds.js", "../config.js", "../supabase.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 // A newer copy of the page was downloaded: tell open pages so they can offer a reload.

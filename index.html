@@ -211,6 +211,17 @@ details *{box-sizing:border-box} /* content inside <details> doesn't inherit box
 .savebtn{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:8px 4px;min-height:64px;text-align:center}
 .savebtn span{display:block;font-size:13px;color:var(--muted)} .savebtn b{display:block;font-family:var(--display);font-size:28px;line-height:1.1}
 .savebtn.prof{border-color:var(--hex)} .savebtn.prof span{color:var(--hex)}
+/* soundboard (town app, town/sounds.js) */
+.snd-now{font-family:var(--display);font-size:28px;line-height:1.1}
+.snd-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:12px;font-size:14px;color:var(--muted)}
+.snd-set input[type=range]{display:block;width:100%;height:40px;accent-color:var(--hex)}
+.snd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,46%),1fr));gap:12px} .snd-grid.fx{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.snd-big{min-height:132px;padding:12px;border-radius:16px;border:2px solid var(--line);background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
+.snd-big i{font-style:normal;font-size:38px;line-height:1.2} .snd-big b{font-family:var(--display);font-size:24px;line-height:1.1;overflow-wrap:anywhere} .snd-big span{font-size:14px;color:var(--muted)}
+.snd-big.on{background:var(--hexSoft);border-color:var(--hex)} .snd-big.on b,.snd-big.on span{color:var(--hex)}
+.snd-fx{min-height:76px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);overflow-wrap:anywhere} .snd-fx i{display:block;font-style:normal;font-size:24px;line-height:1.2} .snd-fx:active{background:var(--goldSoft)}
+.snd-own{display:grid;grid-template-columns:1fr 130px 36px;gap:6px;align-items:center;margin-top:8px}
+.snd-mini{background:var(--hexSoft);color:var(--hex);border-color:var(--hex)}
 .effects{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .effect{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--panel2);font-size:14px}
 .rb-types{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
@@ -939,10 +950,10 @@ function renderHeader(){
   if(TOWN_ONLY){
     document.querySelectorAll('.rests').forEach(b=>b.hidden=true);
     document.querySelector('.who').removeAttribute("data-a");
-    document.getElementById("tabs").innerHTML=[["town","Town"],["sync","Sync"]].map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-a="tab" data-k="${k}">${l}</button>`).join("");
+    document.getElementById("tabs").innerHTML=[["town","Town"],...(window.Soundboard?[["sounds","Sounds"]]:[]),["sync","Sync"]].map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-a="tab" data-k="${k}">${l}</button>`).join("");
     document.getElementById("hName").textContent=T?(T.name||"Unnamed town"):"Town manager";
     document.getElementById("hSub").textContent=T?`Turn ${T.turn} · Treasury ${fmt(T.treasury)} gp`:"Sign in to load your towns";
-    document.getElementById("vitals").innerHTML=`<a class="btn" href="../index.html" target="_blank" rel="noopener">Character app</a>`;
+    document.getElementById("vitals").innerHTML=`<a class="btn" href="../index.html" target="_blank" rel="noopener">Character app</a>${window.Soundboard?Soundboard.mini():""}`;
     document.title=(T?T.name+" – ":"")+"Town manager";
     return;
   }
@@ -1515,8 +1526,8 @@ function render(){
   renderHeader();
   const y=window.scrollY;
   const m=document.getElementById("main");
-  if(!S&&!["town","sync"].includes(tab)){ m.innerHTML=renderNoChar(); window.scrollTo(0,y); return; }
-  m.innerHTML={combat:renderCombat,features:renderFeatures,impulses:renderImpulses,spells:renderSpells,character:renderCharacter,inventory:renderInventory,town:renderTown,notes:renderNotes,sync:renderSync}[tab]();
+  if(!S&&!["town","sounds","sync"].includes(tab)){ m.innerHTML=renderNoChar(); window.scrollTo(0,y); return; }
+  m.innerHTML={combat:renderCombat,features:renderFeatures,impulses:renderImpulses,spells:renderSpells,character:renderCharacter,inventory:renderInventory,town:renderTown,sounds:()=>window.Soundboard?Soundboard.render():"",notes:renderNotes,sync:renderSync}[tab]();
   window.scrollTo(0,y);
 }
 

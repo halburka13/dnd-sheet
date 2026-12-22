@@ -50,6 +50,8 @@ Two people use Claude on this repo. Work out which one from the session (the git
 - `supabase.js` is a vendored UMD build of supabase-js **2.118.0** (kept local for offline). Don't swap it for a CDN import.
 - `sw.js` / `town/sw.js`: app shell is stale-while-revalidate, so devices get a deploy on their **second** launch. The main SW must ignore `/town` paths and only answer navigations for `""` or `index.html` relative to its scope. That was a real bug (v4).
 
+- **`town/sounds.js`** (Sounds tab, town app only) is hand-written, unlike `town/index.html`. Its music is generated in code; see `docs/TOWN-APP.md`. Bump `CACHE` in `town/sw.js` when it changes.
+
 ## Local storage and sync
 - Keys use namespace `NS` = `dnd2` (character app) or `dndtown` (town app) for app-specific state (`-ids`, `-active`, `-account`, `-sync-time`). **Towns are shared:** both apps store them under `TNS` = `dnd2` (`dnd2-t:<id>`, `dnd2-meta-t:<id>`, id list in `dnd2-town-ids`), and a `storage` event listener reloads a town when the other app changes it, so edits show instantly on the same device. `moveOldTownCopies()` migrates the town app's old `dndtown-t:*` copies once (newer `updatedAt` wins).
 - **One sign-in:** both apps use auth storageKey `dnd-sync-auth` (the old `dndtown-auth` is moved over once). supabase-js coordinates pages sharing a storageKey with navigator locks + BroadcastChannel, so refresh tokens don't clash.

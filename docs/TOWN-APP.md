@@ -5,7 +5,7 @@ Written for whoever changes the town features: the GM, or the GM's Claude. Read 
 ## The short version
 - The town app (https://halburka13.github.io/dnd-sheet/town/) and the character app's **Town tab** are **the same code**, in the root `index.html`.
 - `town/index.html` is **generated**. Never edit it. Edit `index.html`, then run `python build-town.py` (it sets `window.APP_MODE="town"`, rewrites asset paths to `../` and renames the title).
-- In code, `TOWN_ONLY` is true inside the town app. It hides the character tabs (only Town and Sync), and the town app only syncs towns.
+- In code, `TOWN_ONLY` is true inside the town app. It hides the character tabs (only Town, Sounds and Sync), and the town app only syncs towns.
 - Towns live in Supabase table `towns` (one row per town, the whole town is one JSON document in `data`). Members get access through `town_members`.
 - After any change: run the tests page (`/tests/`), look at `/` (Town tab) and `/town/` in a browser, then commit both `index.html` and `town/index.html`.
 
@@ -45,6 +45,15 @@ Defaults are in `BLANK_TOWN` in `index.html`. A loaded town is passed through `f
 6. **Tests:** add checks to `tests/index.html` (the town section near the end shows how: it creates a town with `newTown()` and checks `townNet()`).
 7. **Build and check:** `python build-town.py`, then run the local server and check (see below).
 8. **Commit** `index.html`, `town/index.html` and the test file together.
+
+## Soundboard (Sounds tab)
+- All of it is in **`town/sounds.js`**, which is written by hand (only `town/index.html` is generated). `index.html` just calls `Soundboard.render()` for the tab and `Soundboard.mini()` for the “♪ … ■” button in the header, and holds the `.snd-*` styles. The character app doesn’t load it.
+- **Built-in music and effects are generated in code** (`MUSIC` and `EFFECTS`), so there are no audio files and no licences. A scene is rendered once, in 4-second pieces, into a seamless loop, then played as a looping buffer.
+- **New effect:** add a line to `FX` (id, name, emoji) and a `[length, k => …]` entry to `EFFECTS`. **New scene:** the same with `SCENES` and `MUSIC`. The instruments are `tone`, `noise`, `pluck`, `drum`, `bell`, `choir` and `bed`.
+- **The GM’s own files** are in IndexedDB (`dnd-sounds`) on that device. They don’t sync and aren’t in backups. Never commit copyrighted music to this public repo.
+- Buttons use `data-snd="…"`, handled in `sounds.js`, not the app’s `data-a` switch. Re-rendering the page never interrupts the music; reloading it does.
+- `/tests/` renders every built-in sound and checks it is audible, doesn’t clip and loops cleanly. Listen to it yourself too.
+- If you change `sounds.js`, bump `CACHE` in `town/sw.js`, so the page and the script update together.
 
 ## Sync rules that matter for town features
 Each device keeps its own copy and merges with the server copy field by field (`merge3()`):

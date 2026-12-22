@@ -49,6 +49,14 @@ https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated 
 - **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).
 - **Code:** `wallpaper/town.js` draws the land and buildings; `wallpaper/app.js` handles time, weather, sync and motion.
 
+## Using the soundboard (town app, **Sounds** tab)
+
+- **Music:** tap Tavern, Forest, Battle or Boss. The music fades from one to the next. Tap the playing button again, or **Stop music**, to fade out. It keeps playing while you use the Town tab.
+- **Sound effects** play on top of the music.
+- **Quiet for talking** turns the music down until you tap it again. You can also set the volumes and the fade length.
+- **Your own sounds:** add your own audio files (MP3 works everywhere). They get their own button, or you can put them on a scene to replace its built-in music. They stay on that device only.
+- To play through a speaker, connect the tablet to it by Bluetooth as usual.
+
 ## Offline and syncing
 
 - Every change is saved on the device first, so the apps never wait for the internet.
@@ -111,5 +119,6 @@ Keep the app login in a password manager such as Samsung Pass or Google Password
 | `DEVELOPER.md` | Technical notes on how the apps and sync work, for the GM |
 | `docs/GM-SETUP.md` | How the GM gets set up to change the town app with Claude |
 | `docs/TOWN-APP.md` | How the town app works and how to add town features (for the GM and Claude) |
+| `town/sounds.js` | The soundboard: built-in music and effects, made in code |
 | `tests/` | Rule checks for the app: open `/tests/` in a browser, all must pass |
 | `CLAUDE.md` | Instructions Claude reads automatically when working on this repo |

@@ -20,6 +20,7 @@
 <div class="sum" id="sum">Running…</div>
 <ul id="out"></ul>
 <iframe id="app" src="../index.html?test=1" title="App under test"></iframe>
+<script src="../town/sounds.js"></script>
 <script>
 "use strict";
 const out=document.getElementById("out"), results=[];
@@ -28,13 +29,21 @@ function eq(name,got,want){ const ok=JSON.stringify(got)===JSON.stringify(want);
 // Clear any earlier test data (test mode uses its own "dndtest" keys)
 try{ Object.keys(localStorage).filter(k=>k.startsWith("dndtest")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
 document.getElementById("app").addEventListener("load",()=>setTimeout(run,300));
-function run(){
+async function run(){
   const w=document.getElementById("app").contentWindow;
   try{ tests(w); }catch(e){ check("Tests finished without a crash",false,String(e&&e.stack||e)); }
+  try{ await soundTests(); }catch(e){ check("Sound tests finished without a crash",false,String(e&&e.stack||e)); }
   const bad=results.filter(r=>!r.ok).length;
   document.getElementById("sum").innerHTML=bad?`<span class="bad">${bad} of ${results.length} checks failed</span>`:`<span class="ok">All ${results.length} checks passed</span>`;
   out.innerHTML=results.map(r=>`<li class="${r.ok?"ok":"bad"}">${r.ok?"✓":"✗"} ${r.name}${r.detail?` <span class="muted">— ${r.detail.replace(/</g,"&lt;")}</span>`:""}</li>`).join("");
   try{ Object.keys(localStorage).filter(k=>k.startsWith("dndtest")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+}
+// Soundboard: every built-in sound renders, is audible, and can't clip (nothing is played out loud)
+async function soundTests(){
+  const measure=b=>{ let peak=0,sum=0,bad=0; const d=b.getChannelData(0),r=b.getChannelData(1); for(let i=0;i<d.length;i++){ if(!isFinite(d[i])) bad++; peak=Math.max(peak,Math.abs(d[i]),Math.abs(r[i])); sum+=d[i]*d[i]; } return {peak,rms:Math.sqrt(sum/d.length),bad,seam:Math.abs(d[0]-d[d.length-1])}; };
+  for(const s of Soundboard.SCENES){ const m=measure(await Soundboard.renderScene(s.id)); check(`Music “${s.name}” renders cleanly and loops without a click`,!m.bad&&m.rms>0.05&&m.peak<=0.91&&m.seam<0.1,JSON.stringify(m)); }
+  const quiet=[]; for(const f of Soundboard.FX){ const m=measure(await Soundboard.renderFx(f.id)); if(m.bad||m.rms<0.02||m.peak>0.91) quiet.push(f.name); }
+  check("All sound effects render cleanly",!quiet.length,quiet.join(", "));
 }
 function tests(w){
   const g=(expr)=>w.eval(expr);
