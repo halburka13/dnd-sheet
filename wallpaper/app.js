@@ -143,8 +143,8 @@ function drawWeather(t, dt) {
   if (w0.storm) { if (t > nextFlash) { flash = .42; nextFlash = t + 14 + Math.random() * 40; } if (flash > .01) { c.fillStyle = `rgba(215,222,255,${flash})`; c.fillRect(0, 0, W, 1000); flash *= Math.pow(.02, dt); } }
 }
 function birds(t) { c.strokeStyle = rgb(L[0].map(v => v * .4), .7); c.lineWidth = 2; const u = t % 95 / 40; if (u > 1) return; for (let i = 0; i < 7; i++) { const x = W * (1.1 - u * 1.25) + Math.abs(i - 3) * 22, y = 300 + (i - 3) * 13 + 20 * Math.sin(u * 7), f = 6 * Math.sin(t * 7 + i); c.beginPath(); c.moveTo(x - 9, y - f); c.quadraticCurveTo(x - 3, y - 3, x, y); c.quadraticCurveTo(x + 3, y - 3, x + 9, y - f); c.stroke(); } }
-function dragon(t) { // crosses the sky about once every ten minutes
-  const u = Q.has("dragon") ? (t % 30) / 30 : (t % 600 - 240) / 34; if (u < 0 || u > 1) return;
+function dragon(t) { // crosses the sky about every four minutes
+  const u = Q.has("dragon") ? (t % 30) / 30 : (t % 240 - 60) / 34; if (u < 0 || u > 1) return;
   const x = -120 + u * (W + 240), y = 250 + 60 * Math.sin(u * 6), f = Math.sin(t * 3.2); c.save(); c.translate(x, y); c.rotate(Math.cos(u * 6) * .14); c.fillStyle = rgb(L[0].map(v => v * .3)); c.beginPath();
   c.moveTo(62, -12); c.lineTo(44, -17); c.quadraticCurveTo(28, -6, 12, -8); c.quadraticCurveTo(-22, -10, -78, 8); c.lineTo(-92, 2); c.lineTo(-88, 16); c.lineTo(-74, 13); c.quadraticCurveTo(-16, 12, 14, 6); c.quadraticCurveTo(34, 4, 46, -8); c.closePath(); c.fill();
   for (const [o, k] of [[6, 1], [-4, .8]]) { c.beginPath(); c.moveTo(o + 12, -4); c.lineTo(o + 2, -58 * f * k - 10); c.lineTo(o - 46, -44 * f * k); c.quadraticCurveTo(o - 34, -18 * f, o - 27, -20 * f * k); c.quadraticCurveTo(o - 20, -6 * f, o - 14, 2); c.closePath(); c.fill(); } c.restore();
@@ -157,23 +157,25 @@ let mixing = null, skyArgs = {}, land3d = null, dirtyMix = true, skyCv = null, t
 function sunDir(b) { const u = Math.pow((clamp(b.ha / (b.set || 1), -1, 1) + 1) / 2, 1.35), p = -(17 + 326 * u) * Math.PI / 180, a = b.alt * Math.PI / 180; return [Math.sin(p) * Math.cos(a), Math.sin(a), -Math.cos(p) * Math.cos(a)]; }
 function lightReal(h, e) {
   if (real.lost()) { if (Date.now() - store.get("lost", 0) > 60e3) { store.set("lost", Date.now()); location.reload(); } return; }
-  const m = e.month, winter = m === 11 || m < 3, env = { snow: e.snow ? 1 : 0, bare: winter ? .85 : m === 10 ? .45 : 0, autumn: m === 9 ? .85 : m === 10 ? .95 : m === 8 ? .3 : winter ? .3 : 0, dry: winter ? .5 : m > 5 && m < 9 ? .5 : 0 };
+  const env = { snow: e.snow ? 1 : 0, bare: 0, autumn: 0, dry: 0 };
   if (real.setScene(town, env, cv.width, cv.height)) {
     land3d = null; const at = p => { const q = real.project(p); return { x: q[0] * W, y: q[1] * 1000, s: q[2] }; }, ring = real.shore(), lake = new Path2D(); ring.forEach(q => lake.lineTo(q[0] * W, q[1] * 1000)); lake.closePath();
     const xs = ring.map(q => q[0] * W), ys = ring.map(q => q[1] * 1000), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    scene = { on: [], lights: [], lake, water: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2 }, smokes: real.info.smokes.map(s => ({ ...at(s.p), p: s.t })), beacons: real.info.beacons.map(b => at(b.p)), lamps: real.info.lamps.map(l => ({ ...at(l.p), l, p: l.p[0] * 7 })) };
+    scene = { on: [], lights: [], lake, water: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2 }, smokes: real.info.smokes.map(s => ({ ...at(s.p), p: s.t })), beacons: real.info.beacons.map(b => at(b.p)), falls: real.info.falls.map(f => ({ ...at(f.p), h: f.h, w: f.w })), glints: real.info.glints.map(g => ({ ...at(g.p), c: g.c })), lamps: real.info.lamps.map(l => ({ ...at(l.p), l, p: l.p[0] * 7 })) };
   }
   const alt = S0.sun.alt, cloud = w0.cloud / 100, open = (1 - ramp(.35, .98, cloud) * .9) * (1 - w0.rain * .75) * (w0.fog ? .25 : 1), moonUp = S0.moon.alt > 2, bySun = alt > -3 || !moonUp;
   const late = h < 12 ? h + 24 : h, step5 = v => Math.round(clamp(v) * 20) / 20, on = h >= 12 || h < 3 ? [step5((late - 21) / 5), 1] : [0, h < 5 ? -1 : step5((h - 5) / 3)];
   const side = S0.moon.ha < 0 ? -1 : 1, ma = Math.max(12, S0.moon.alt) * Math.PI / 180, dir = bySun ? sunDir({ ...S0.sun, alt: Math.max(alt, 1.2) }) : [side * .85 * Math.cos(ma), Math.sin(ma), .52 * Math.cos(ma)];
   real.setLight(dir, on);
-  const w = Math.sqrt(clamp(alt / 28)), sunC = bySun ? times([1, mix(.45, .93, w), mix(.17, .8, w)], 3.5 * ramp(-1.8, 9, alt) * open) : times([.42, .56, 1], .34 * open * Math.sin(S0.phase * Math.PI) * ramp(-3, -9, alt));
-  const dusk = mix3([.032, .046, .1], [.2, .18, .27], ramp(-13, -1, alt)), dayC = mix3([.3, .43, .7], [.95, 1.02, 1.1], ramp(.3, .9, cloud)), skyC = times(mix3(dusk, dayC, ramp(-3, 15, alt)), (1 - w0.rain * .35) * (w0.fog ? 1.1 : 1));
-  const hor = L[1].map(v => v / 255), night = 1 - L.bright;
-  mixing = { cSky: skyC, cSun: sunC, cFog: mix3(hor, times([.8, .84, .9], L.bright), w0.fog ? .35 * L.bright : 0), cSkyR: hor.map(v => Math.pow(v, 2.2) * .95), uLampI: clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3) * 1.05, uFog: w0.fog ? 5.5 : .6 + w0.rain * 1.4 + (w0.isSnow ? 1.6 : 0) + cloud * .2, uMist: w0.fog ? .95 : .03 + .32 * ramp(12, 2, alt) * ramp(-8, 0, alt) + w0.rain * .15, uExp: mix(1.5, 1.02, L.bright), uSatu: mix(.94, .84, cloud) };
+  const w = Math.sqrt(clamp(alt / 28)), sunC = bySun ? times([1, mix(.45, .93, w), mix(.17, .8, w)], mix(2.6, 1.5, ramp(6, 24, alt)) * ramp(-1.8, 9, alt) * open) : times([.42, .56, 1], .34 * open * Math.sin(S0.phase * Math.PI) * ramp(-3, -9, alt));
+  const dusk = mix3([.04, .06, .16], [.2, .18, .27], ramp(-13, -1, alt)), dayC = mix3([.24, .31, .52], [.42, .47, .58], ramp(.3, .9, cloud)), skyC = times(mix3(dusk, dayC, ramp(-3, 15, alt)), (1 - w0.rain * .35) * (w0.fog ? 1.1 : 1));
+  // Storybook sky: richer blue overhead, and a horizon that turns peach by day and rose or violet at dusk
+  const night = 1 - L.bright, low = ramp(-12, -1, alt) * ramp(20, 5, alt) * (1 - cloud * .55) * (w0.fog ? .35 : 1), rich = (a, k) => { const m = (a[0] + a[1] + a[2]) / 3; return a.map(v => clamp(m + (v - m) * k)); };
+  const hor = mix3(mix3(rich(L[1].map(v => v / 255), 1.25), [.99, .87, .8], .4 * L.bright * (1 - cloud * .6)), [1, .55, .6], low * .55), topC = mix3(rich(L[0].map(v => v / 255), 1.45), [.36, .22, .62], low * .55);
+  mixing = { cSky: skyC, cSun: sunC, cFog: mix3(hor, times([.74, .72, .92], .35 + .65 * L.bright), w0.fog ? .7 * L.bright : 0), cSkyR: hor.map(v => Math.pow(v, 2.2) * .95), uLampI: clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3) * .85, uFog: w0.fog ? 5.5 : .6 + w0.rain * 1.4 + (w0.isSnow ? 1.6 : 0) + cloud * .2, uMist: w0.fog ? .95 : .03 + .32 * ramp(12, 2, alt) * ramp(-8, 0, alt) + w0.rain * .15, uExp: mix(1.5, 1.02, L.bright), uSatu: mix(1.1, 1.04, cloud) };
   dirtyMix = true;
   const moonY = .69 + .235 * clamp(Math.sin(S0.moon.alt * Math.PI / 180) / .9), veil = clamp(1.3 - cloud, .12, 1);
-  skyArgs = { cTop: L[0].map(v => v / 255), cHor: hor, cSunC: times([1, mix(.55, .95, w), mix(.24, .85, w)], ramp(-9, 1, alt) * mix(1, .25, cloud)), uSun: sunDir(S0.sun), uMoon: [(.5 + clamp(S0.moon.ha / Math.PI, -.5, .5) * .8) * W / 1000, moonY, S0.moon.alt > -2 ? veil : 0], uCloud: cloud, uDark: clamp(w0.rain * .9 + (cloud > .85 ? .25 : 0)), uNight: ramp(2, -9, alt), uPhase: S0.phase, uWind: w0.wind || 5 };
+  skyArgs = { cTop: topC, cHor: hor, cSunC: times([1, mix(.55, .95, w), mix(.24, .85, w)], ramp(-9, 1, alt) * mix(1, .25, cloud)), uSun: sunDir(S0.sun), uMoon: [(.5 + clamp(S0.moon.ha / Math.PI, -.5, .5) * .8) * W / 1000, moonY, S0.moon.alt > -2 ? veil : 0], uCloud: cloud, uDark: clamp(w0.rain * .9 + (cloud > .85 ? .25 : 0)), uNight: ramp(2, -9, alt), uPhase: S0.phase, uWind: w0.wind || 5 };
 }
 function drawReal(t) {
   if (!mixing) return; const night = 1 - L.bright, wind = w0.wind || 5;
@@ -187,6 +189,10 @@ function drawReal(t) {
   // Lamps breathe a little; a few flicker
   const glowA = mixing.uLampI; c.globalCompositeOperation = "lighter"; if (glowA > .05) for (const q of scene.lamps) { if (!real.lit(q.l) || q.l.k > .22 || q.l.power < 0) continue; const R = 2.6 * q.s, a = glowA * .3 * clamp(.5 + .5 * Math.sin(t * 5 + q.p) * Math.sin(t * 2.1 + q.p * 3)); soft(q.x, q.y, R, [255, 150, 60], a); }
   for (const b of scene.beacons) { const y = b.y + 2.5 * Math.sin(t); soft(b.x, y, 34 + 4 * Math.sin(t * 2), [130, 100, 255], .28 + night * .4); soft(b.x, y, 7, [225, 215, 255], .95); } c.globalCompositeOperation = "source-over";
+  // Magic: falling water, glinting crystals, fireflies by night and drifting motes by day
+  for (const f of scene.falls) for (let i = 0; i < 12; i++) { const a = (t * .22 + i / 12) % 1, H = f.h * f.s; soft(f.x + Math.sin(i * 5 + t) * f.w * f.s * .5, f.y + a * H * 1.12, f.w * f.s * (.7 + a * 1.9), [225, 242, 255], (.12 + .3 * a) * (1 - a * a) * mix(.35, 1, L.bright) * 1.3); }
+  c.globalCompositeOperation = "lighter"; for (const [i, g] of scene.glints.entries()) { const p = .5 + .5 * Math.sin(t * .9 + i * 2.1); soft(g.x, g.y, 11 * g.s, g.c, (.05 + night * .22) * (.6 + .4 * p)); const a = (t * .16 + i * .37) % 1; soft(g.x + Math.sin(i * 7 + t * .5) * 9, g.y - a * 34, 2.4, g.c, .75 * Math.sin(a * Math.PI)); }
+  for (let i = 0; i < 60; i++) { const x = (i * 137.5 + 30 * Math.sin(t * .21 + i) + t * 1.6) % W, y = 560 + (i * 61.8) % 420 + 16 * Math.sin(t * .33 + i * 1.7), a = Math.max(0, Math.sin(t * .8 + i * 2.7)); soft(x, y, 3 + i % 3, night > .5 ? [190, 255, 130] : [255, 240, 190], a * (night > .5 ? .8 : .3) * (1 - w0.rain)); } c.globalCompositeOperation = "source-over";
   // Chimney smoke: soft puffs that widen and drift with the wind
   const sm = L[2].map(v => v * .8 + 22 * L.bright + 6); for (const s of scene.smokes) for (let i = 0; i < 7; i++) { const a = (t * .07 + s.p + i / 7) % 1; soft(s.x + a * a * (8 + wind * 1.7) + 1 * Math.sin(t * .8 + i * 2 + s.p), s.y - a * 30, 1 + a * 6, sm, .2 * (1 - a) * Math.min(1, a * 9)); }
 }
