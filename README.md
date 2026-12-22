@@ -39,6 +39,16 @@ Each app has its own sign-in, so sign in to both. The first time, open the app w
 - **Buildings & projects:** if a planned project has a cost, a button pays it from the treasury.
 - **New town** and the town picker let you run more than one town.
 
+## Living wallpaper
+
+https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated scene that follows the real time and weather. It only reads the town and never changes it.
+
+- **Buildings:** each town project is drawn by its name and status. *Planned* shows marker flags, *Building* shows scaffolding, *Done* shows the finished building. Known types: walls, tower, temple, tavern, market, forge, mill, keep/barracks, farm; anything else becomes a hall.
+- **Settings:** move the mouse and click the gear at the bottom right to set your city and sign in. Without a sign-in it shows the last known buildings.
+- **As a wallpaper on Windows:** use an app that accepts a web address, such as Lively Wallpaper.
+- **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).
+- **Code:** `wallpaper/town.js` draws the land and buildings; `wallpaper/app.js` handles time, weather, sync and motion.
+
 ## Offline and syncing
 
 - Every change is saved on the device first, so the apps never wait for the internet.
