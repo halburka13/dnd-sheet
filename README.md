@@ -55,6 +55,7 @@ https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated 
 - **Sound effects** play on top of the music.
 - **Quiet for talking** turns the music down until you tap it again. You can also set the volumes and the fade length.
 - **Your own sounds:** add your own audio files (MP3 works everywhere). They get their own button, or you can put them on a scene to replace its built-in music. They stay on that device only.
+- **YouTube links:** paste a video or playlist link to use it as a track, like your own files. They need the internet, show YouTube’s small player while playing, and can have ads. Some videos aren’t allowed outside YouTube; try another upload of the same music.
 - To play through a speaker, connect the tablet to it by Bluetooth as usual.
 
 ## Offline and syncing

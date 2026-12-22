@@ -42,6 +42,9 @@ async function run(){
 async function soundTests(){
   const measure=b=>{ let peak=0,sum=0,bad=0; const d=b.getChannelData(0),r=b.getChannelData(1); for(let i=0;i<d.length;i++){ if(!isFinite(d[i])) bad++; peak=Math.max(peak,Math.abs(d[i]),Math.abs(r[i])); sum+=d[i]*d[i]; } return {peak,rms:Math.sqrt(sum/d.length),bad,seam:Math.abs(d[0]-d[d.length-1])}; };
   for(const s of Soundboard.SCENES){ const m=measure(await Soundboard.renderScene(s.id)); check(`Music “${s.name}” renders cleanly and loops without a click`,!m.bad&&m.rms>0.05&&m.peak<=0.91&&m.seam<0.1,JSON.stringify(m)); }
+  const yt=["https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3","https://youtu.be/aqz-KE-bpKQ?si=x","youtube.com/shorts/aqz-KE-bpKQ","https://music.youtube.com/watch?v=aqz-KE-bpKQ"].map(u=>Soundboard.parseYouTube(u)?.v);
+  eq("YouTube links of every shape are understood", yt, Array(4).fill("aqz-KE-bpKQ"));
+  eq("Other sites and broken links are refused", ["https://evil.com/watch?v=aqz-KE-bpKQ","https://youtube.com/watch?v=short","hello"].map(u=>Soundboard.parseYouTube(u)), [null,null,null]);
   const quiet=[]; for(const f of Soundboard.FX){ const m=measure(await Soundboard.renderFx(f.id)); if(m.bad||m.rms<0.02||m.peak>0.91) quiet.push(f.name); }
   check("All sound effects render cleanly",!quiet.length,quiet.join(", "));
 }

@@ -3,6 +3,8 @@
    - Built-in music and effects are generated in code (no audio files, no licences, works offline).
      A scene is rendered once into a seamless loop, then played as a looping buffer.
    - The GM can add their own audio files. They live in IndexedDB on this device only and never sync.
+   - YouTube links play through YouTube's own embedded player (needs internet). The player has to stay visible,
+     at least 200x200, and its sound can't be extracted or saved: those are YouTube's terms.
    - index.html calls Soundboard.render() for the Sounds tab and Soundboard.mini() for the header.
    Buttons use data-snd="action" (handled here), so they don't mix with the app's data-a actions. */
 window.Soundboard = (() => {
@@ -245,30 +247,96 @@ window.Soundboard = (() => {
     return ctx;
   }
   function ramp(param, to, secs) { const t = ctx.currentTime, v = param.value; param.cancelScheduledValues(t); param.setValueAtTime(v, t); param.linearRampToValueAtTime(to, t + Math.max(0.03, secs)); }
-  function fadeOut(p, secs) { if (!p) return; ramp(p.gain.gain, 0, secs); setTimeout(() => { p.stop(); p.gain.disconnect(); }, secs * 1000 + 150); }
-  function begin(key, name, gain, stop) { fadeOut(cur, set.fade); cur = { key, name, gain, stop }; loading = null; gain.gain.value = 0; gain.connect(musicBus); ramp(gain.gain, 1, set.fade); lock(); refresh(); }
+  // What's playing: {key, name, fade(to, secs), stop(), vol()}. vol() re-applies the volume settings (YouTube only).
+  function fadeOut(p, secs) { if (!p) return; p.fade(0, secs); setTimeout(() => p.stop(), secs * 1000 + 150); }
+  function begin(key, name, p) { fadeOut(cur, set.fade); cur = { key, name, ...p }; loading = null; cur.fade(1, set.fade); lock(); refresh(); }
+  function onBus(node, stop) { // sound that goes through our own mixer
+    const g = ctx.createGain(); g.gain.value = 0; node.connect(g); g.connect(musicBus);
+    return { level: () => g.gain.value, fade: (to, secs) => ramp(g.gain, to, secs), stop: () => { stop(); g.disconnect(); } };
+  }
+  async function startFile(t, loop, onEnd) {
+    const el = new Audio(), url = URL.createObjectURL(t.blob); let dead = false; el.src = url; el.loop = loop;
+    const p = onBus(ctx.createMediaElementSource(el), () => { dead = true; el.pause(); el.removeAttribute("src"); URL.revokeObjectURL(url); });
+    el.addEventListener("ended", () => { if (!dead) onEnd(); });
+    try { await el.play(); } catch (e) { p.stop(); throw e; }
+    return p;
+  }
   async function play(key) {
     audio();
     if (cur && cur.key === key && !loading) return stopMusic(); // tapping the playing button stops it
-    const my = ++token, [kind, id] = key.split(":"); loading = key; refresh();
+    return start(key, -1);
+  }
+  async function start(key, last) {
+    const my = ++token, [kind, id] = key.split(":"), mine = () => my === token; loading = key; refresh();
     try {
       const scene = kind === "scene" && SCENES.find(s => s.id === id), list = scene ? tracks.filter(t => t.kind === "music" && t.scene === id) : tracks.filter(t => t.id === id);
+      let p, name = scene && scene.name;
       if (scene && !list.length) {
-        const buf = await buffer(key, () => renderScene(id)); if (my !== token) return;
-        const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true; src.connect(g); src.start();
-        begin(key, scene.name, g, () => src.stop());
+        const buf = await buffer(key, () => renderScene(id)); if (!mine()) return;
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; p = onBus(src, () => src.stop()); src.start();
       } else {
         if (!list.length) throw new Error("missing");
-        const el = new Audio(), g = ctx.createGain(); let url = "", dead = false, last = -1;
-        const next = () => { let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last) i = (i + 1) % list.length; last = i; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(list[i].blob); el.src = url; el.loop = list.length === 1; return el.play(); };
-        el.addEventListener("ended", () => { if (!dead) next().catch(() => {}); }); // several tracks on one scene: shuffle
-        ctx.createMediaElementSource(el).connect(g);
-        const kill = () => { dead = true; el.pause(); el.removeAttribute("src"); if (url) URL.revokeObjectURL(url); };
-        try { await next(); } catch (e) { kill(); throw e; }
-        if (my !== token) { kill(); return; }
-        begin(key, scene ? scene.name : list[0].name, g, kill);
+        let n = Math.floor(Math.random() * list.length); if (list.length > 1 && n === last) n = (n + 1) % list.length; // shuffle, never the same twice in a row
+        const t = list[n], single = list.length === 1, onEnd = () => { if (cur && cur.key === key && !loading) start(key, n); };
+        p = await (t.yt ? startYouTube(t, single, onEnd, mine) : startFile(t, single, onEnd));
+        name = name || t.name;
+        if (!mine()) { p.stop(); return; }
       }
-    } catch (e) { if (my === token) { loading = null; refresh(); say("Couldn’t play that. If it’s your own file, try an MP3."); } }
+      begin(key, name, p);
+    } catch (e) { if (mine()) { loading = null; refresh(); say(e && e.friendly || "Couldn’t play that. If it’s your own file, try an MP3."); } }
+  }
+
+  /* ---------- YouTube ---------- */
+  function parseYouTube(text) { // -> {v, list} or null
+    let u; try { u = new URL(/^https?:/i.test(text.trim()) ? text.trim() : "https://" + text.trim()); } catch (e) { return null; }
+    const host = u.hostname.replace(/^(www|m|music)\./, ""), path = u.pathname.split("/").filter(Boolean);
+    if (!["youtube.com", "youtube-nocookie.com", "youtu.be"].includes(host)) return null;
+    const v = host === "youtu.be" ? path[0] : u.searchParams.get("v") || (["shorts", "embed", "live"].includes(path[0]) ? path[1] : ""), list = u.searchParams.get("list") || "";
+    const okV = /^[\w-]{11}$/.test(v || "") ? v : "", okL = /^(PL|OL|UU|FL)[\w-]{10,}$/.test(list) ? list : ""; // "RD…" mixes can't be embedded
+    return okV || okL ? { v: okV, list: okL } : null;
+  }
+  const friendly = m => Object.assign(new Error(m), { friendly: m });
+  let ytApi = null;
+  function loadYouTube() { // YouTube's own script, only fetched the first time a link is played
+    if (window.YT && YT.Player) return Promise.resolve();
+    return ytApi || (ytApi = new Promise((ok, no) => {
+      const s = document.createElement("script"), fail = () => { ytApi = null; s.remove(); no(friendly("Couldn’t reach YouTube. Check the internet connection.")); }, t = setTimeout(fail, 12000);
+      window.onYouTubeIframeAPIReady = () => { clearTimeout(t); ok(); }; s.onerror = () => { clearTimeout(t); fail(); }; s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+    }));
+  }
+  function dock() { let d = document.getElementById("sndDock"); if (!d) { d = document.createElement("div"); d.id = "sndDock"; document.body.appendChild(d); } return d; } // outside #main, so re-rendering never touches the player
+  async function startYouTube(t, single, onEnd, wanted) {
+    if (!navigator.onLine) throw friendly("YouTube tracks need the internet.");
+    await loadYouTube(); if (!wanted()) return { stop() {} };
+    const box = document.createElement("div"), spot = document.createElement("div"); box.className = "snd-yt"; box.appendChild(spot); dock().appendChild(box);
+    let player, amount = 0, timer = 0, dead = false;
+    const vol = () => { if (!dead && player && player.setVolume) { player.unMute(); player.setVolume(Math.round(amount * set.music * (quiet ? 0.25 : 1) * 100)); } };
+    const p = { level: () => amount, vol,
+      fade: (to, secs) => { clearInterval(timer); const from = amount, t0 = performance.now(), ms = Math.max(30, secs * 1000); timer = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); amount = from + (to - from) * k; vol(); if (k === 1) clearInterval(timer); }, 80); },
+      stop: () => { dead = true; clearInterval(timer); try { player.destroy(); } catch (e) {} box.remove(); } };
+    try {
+      await new Promise((ok, no) => {
+        const slow = setTimeout(() => no(friendly("YouTube didn’t start that one. Check the internet connection and try again.")), 20000);
+        player = new YT.Player(spot, { width: 240, height: 200, host: "https://www.youtube-nocookie.com", ...(t.yt.v ? { videoId: t.yt.v } : {}),
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin, ...(t.yt.list ? { listType: "playlist", list: t.yt.list } : {}) },
+          events: {
+            onReady: () => { if (dead) return; vol(); player.playVideo(); },
+            onStateChange: e => {
+              if (dead) return;
+              if (e.data === 1) { clearTimeout(slow); vol(); if (t.yt.list) player.setLoop(true); const title = player.getVideoData && player.getVideoData().title; if (title && !t.named && !t.yt.list) change(t.id, { name: title.slice(0, 80), named: true }); ok(); }
+              if (e.data === 0 && !t.yt.list) { if (single) { player.seekTo(0); player.playVideo(); } else onEnd(); }
+            },
+            onError: e => { clearTimeout(slow); no(friendly("YouTube won’t play that one here. It may be removed, or only allowed on YouTube itself. Try another upload.")); }
+          } });
+      });
+    } catch (e) { p.stop(); throw e; }
+    return p;
+  }
+  async function addLink(text, name) {
+    const yt = parseYouTube(text || ""); if (!yt) { say("That doesn’t look like a YouTube video or playlist link."); return false; }
+    await load(); const t = { id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: (name || "").trim() || (yt.list ? "YouTube playlist" : "YouTube track"), named: !!(name || "").trim(), kind: "music", scene: "", yt };
+    try { await store("readwrite", s => s.put(t)); tracks.push(t); say("Link added."); } catch (e) { say("Couldn’t save that link."); return false; }
+    refresh(); return true;
   }
   function stopMusic() { token++; loading = null; if (cur) fadeOut(cur, set.fade); cur = null; lock(); refresh(); }
   async function fx(id) {
@@ -323,16 +391,18 @@ window.Soundboard = (() => {
         <label>Fade<select class="in" data-snd-set="fade">${[[0, "None"], [1, "1 second"], [3, "3 seconds"], [6, "6 seconds"], [10, "10 seconds"]].map(([v, l]) => `<option value="${v}" ${set.fade === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div></section>
       <section class="card" style="margin-bottom:16px"><h2>Music</h2><div class="snd-grid">
         ${SCENES.map(s => { const n = mine.filter(t => t.scene === s.id).length; return big("scene:" + s.id, s.name, s.icon, n ? `${n} of your tracks` : s.hint); }).join("")}
-        ${solo.map(t => big("own:" + t.id, t.name, "🎵", "Your track")).join("")}</div></section>
+        ${solo.map(t => big("own:" + t.id, t.name, t.yt ? "▶️" : "🎵", t.yt ? "YouTube" : "Your track")).join("")}</div></section>
       <section class="card" style="margin-bottom:16px"><h2>Sound effects</h2><div class="snd-grid fx">
         ${FX.concat(myFx.map(t => ({ id: t.id, name: t.name, icon: "🔊" }))).map(f => `<button class="snd-fx" data-snd="fx" data-id="${f.id}"><i aria-hidden="true">${f.icon}</i>${esc(f.name)}</button>`).join("")}</div></section>
       <section class="card"><h2>Your own sounds</h2>
         <p class="muted small" style="margin-top:0">Add audio files from this device (MP3 works everywhere). They’re saved on this device only and work offline. Put a track on a scene to replace its built-in music; several tracks on one scene are shuffled.</p>
         <div class="row"><label class="btn pri">Add music<input type="file" accept="audio/*" multiple hidden data-snd-file="music"></label><label class="btn">Add effects<input type="file" accept="audio/*" multiple hidden data-snd-file="fx"></label></div>
+        <div class="row" style="margin-top:12px"><input class="in" id="sndLink" type="url" inputmode="url" placeholder="Paste a YouTube video or playlist link" aria-label="YouTube link" style="flex:1;min-width:200px"><button class="btn" data-snd="link">Add YouTube link</button></div>
+        <p class="muted small">YouTube tracks need the internet, show YouTube’s small player while they play, and can have ads.</p>
         ${tracks.map(t => `<div class="snd-own"><input class="in" value="${esc(t.name)}" data-snd-name="${t.id}" aria-label="Name">${t.kind === "music" ? `<select class="in" data-snd-scene="${t.id}" aria-label="Where to use it"><option value="">Own button</option>${SCENES.map(s => `<option value="${s.id}" ${t.scene === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select>` : `<span class="muted small">Effect</span>`}<button class="x" data-snd="ask" data-id="${t.id}" aria-label="Remove ${esc(t.name)}">×</button></div>`).join("")}
         ${navigator.wakeLock ? `<label class="small muted" style="display:block;margin-top:12px"><input type="checkbox" data-snd-set="awake" ${set.awake ? "checked" : ""}> Keep the screen on while music plays</label>` : ""}</section>`;
   }
-  const mini = () => cur ? `<button class="btn snd-mini" data-snd="stop" aria-label="Stop ${esc(cur.name)} music">♪ ${esc(cur.name)} <span aria-hidden="true">■</span></button>` : "";
+  const mini = () => cur ? `<button class="btn snd-mini" data-snd="stop" aria-label="Stop ${esc(cur.name)} music">♪ <b>${esc(cur.name)}</b> <span aria-hidden="true">■</span></button>` : "";
 
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-snd]"); if (!el) return; const id = el.dataset.id;
@@ -340,20 +410,21 @@ window.Soundboard = (() => {
       case "play": play(id); break;
       case "fx": fx(id); break;
       case "stop": stopMusic(); break;
-      case "quiet": quiet = !quiet; if (ctx) ramp(duckBus.gain, quiet ? 0.25 : 1, 0.8); refresh(); break;
+      case "quiet": quiet = !quiet; if (ctx) ramp(duckBus.gain, quiet ? 0.25 : 1, 0.8); if (cur && cur.vol) cur.vol(); refresh(); break;
       case "ask": { const t = tracks.find(x => x.id === id); if (t) modal(`<h2>Remove ${esc(t.name)}?</h2><p class="muted">It’s removed from this device’s soundboard. Your original file isn’t touched.</p><button class="btn dmg" data-snd="remove" data-id="${id}" style="text-align:center">Remove</button>`); break; }
+      case "link": { const i = document.getElementById("sndLink"); addLink(i.value); break; }
       case "remove": closeModal(); remove(id); break;
     }
   });
-  document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.sndSet; if (k !== "music" && k !== "fx") return; set[k] = Number(e.target.value) / 100; if (ctx) ramp((k === "music" ? musicBus : fxBus).gain, set[k], 0.05); keep(); });
+  document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.sndSet; if (k !== "music" && k !== "fx") return; set[k] = Number(e.target.value) / 100; if (ctx) ramp((k === "music" ? musicBus : fxBus).gain, set[k], 0.05); if (cur && cur.vol) cur.vol(); keep(); });
   document.addEventListener("change", e => {
     const d = e.target.dataset; if (!d) return;
     if (d.sndFile) { const files = [...e.target.files]; e.target.value = ""; addFiles(files, d.sndFile); }
     else if (d.sndSet === "fade") { set.fade = Number(e.target.value); keep(); }
     else if (d.sndSet === "awake") { set.awake = e.target.checked; keep(); lock(); }
-    else if (d.sndName) change(d.sndName, { name: e.target.value.trim() || "Sound" });
+    else if (d.sndName) change(d.sndName, { name: e.target.value.trim() || "Sound", named: true });
     else if (d.sndScene !== undefined) change(d.sndScene, { scene: e.target.value });
   });
-  return { render: renderTab, mini, SCENES, FX, renderScene, renderFx, play, stopMusic, addFiles, remove, load,
-    state: () => ({ cur: cur && { key: cur.key, gain: cur.gain.gain.value }, loading, quiet, tracks: tracks.map(({ id, name, kind, scene }) => ({ id, name, kind, scene })), ctx: ctx && ctx.state }) };
+  return { render: renderTab, mini, SCENES, FX, renderScene, renderFx, play, stopMusic, addFiles, addLink, parseYouTube, remove, load,
+    state: () => ({ cur: cur && { key: cur.key, gain: cur.level() }, loading, quiet, tracks: tracks.map(({ id, name, kind, scene, yt }) => ({ id, name, kind, scene, yt })), ctx: ctx && ctx.state }) };
 })();

@@ -221,6 +221,11 @@ details *{box-sizing:border-box} /* content inside <details> doesn't inherit box
 .snd-big.on{background:var(--hexSoft);border-color:var(--hex)} .snd-big.on b,.snd-big.on span{color:var(--hex)}
 .snd-fx{min-height:76px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);overflow-wrap:anywhere} .snd-fx i{display:block;font-style:normal;font-size:24px;line-height:1.2} .snd-fx:active{background:var(--goldSoft)}
 .snd-own{display:grid;grid-template-columns:1fr 130px 36px;gap:6px;align-items:center;margin-top:8px}
+#sndDock{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;gap:8px}
+.snd-yt{width:240px;height:200px;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#000;box-shadow:0 6px 24px rgba(0,0,0,.35)} .snd-yt iframe{display:block;border:0}
+.snd-big b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.snd-mini{max-width:min(260px,60vw);white-space:nowrap} .snd-mini b{font-weight:inherit;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:180px;vertical-align:bottom}
+body:has(.snd-yt) main{padding-bottom:230px}
 .snd-mini{background:var(--hexSoft);color:var(--hex);border-color:var(--hex)}
 .effects{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .effect{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--panel2);font-size:14px}

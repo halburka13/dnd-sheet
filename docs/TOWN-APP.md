@@ -51,6 +51,7 @@ Defaults are in `BLANK_TOWN` in `index.html`. A loaded town is passed through `f
 - **Built-in music and effects are generated in code** (`MUSIC` and `EFFECTS`), so there are no audio files and no licences. A scene is rendered once, in 4-second pieces, into a seamless loop, then played as a looping buffer.
 - **New effect:** add a line to `FX` (id, name, emoji) and a `[length, k => …]` entry to `EFFECTS`. **New scene:** the same with `SCENES` and `MUSIC`. The instruments are `tone`, `noise`, `pluck`, `drum`, `bell`, `choir` and `bed`.
 - **The GM’s own files** are in IndexedDB (`dnd-sounds`) on that device. They don’t sync and aren’t in backups. Never commit copyrighted music to this public repo.
+- **YouTube links** (`track.yt = {v, list}`) play through YouTube’s official IFrame player, whose script is loaded from youtube.com the first time a link is played (the one exception to “no external scripts”). YouTube’s terms: keep the player visible and at least 200×200, and don’t extract or save its audio. The player lives in `#sndDock`, outside `#main`, so re-rendering doesn’t restart it.
 - Buttons use `data-snd="…"`, handled in `sounds.js`, not the app’s `data-a` switch. Re-rendering the page never interrupts the music; reloading it does.
 - `/tests/` renders every built-in sound and checks it is audible, doesn’t clip and loops cleanly. Listen to it yourself too.
 - If you change `sounds.js`, bump `CACHE` in `town/sw.js`, so the page and the script update together.

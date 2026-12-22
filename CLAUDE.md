@@ -80,7 +80,7 @@ Two people use Claude on this repo. Work out which one from the session (the git
 - **Town changes:** follow the recipe in [`docs/TOWN-APP.md`](docs/TOWN-APP.md); always commit `index.html` and the regenerated `town/index.html` together.
 
 ## Conventions
-- Keep everything in single files with no bundler. External scripts are only allowed if vendored.
+- Keep everything in single files with no bundler. External scripts are only allowed if vendored (one exception: YouTube’s player script, loaded on demand by `town/sounds.js`).
 - **Accessibility:** tap targets at least 36–44px, `aria-label` on icon buttons, and a working light/dark theme via CSS variables.
 - **Text:** use typographic apostrophes and quotes in UI text (’ “ ”) and plain ASCII in code.
 - **Destructive actions** (remove, archive, reset) go through a confirm modal. Nothing is hard-deleted on the server; characters are archived.
