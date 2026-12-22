@@ -43,7 +43,7 @@ Each app has its own sign-in, so sign in to both. The first time, open the app w
 
 https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated scene that follows the real time and weather. It only reads the town and never changes it.
 
-- **Buildings:** each town project is drawn by its name and status. *Planned* shows marker flags, *Building* shows scaffolding, *Done* shows the finished building. Known types: walls, tower, temple, tavern, market, forge, mill, keep/barracks, farm; anything else becomes a hall.
+- **Buildings:** each town project is drawn by its name and status. *Planned* shows marker flags, *Building* shows scaffolding, *Done* shows the finished building. Known types: tower, temple, tavern, market, forge, mill, farm; anything else becomes a hall. "Walls" are the wooden palisades at both ends of the valley. The fort on the hill is always there, unless a project named fort, keep or castle gives it another status.
 - **Settings:** move the mouse and click the gear at the bottom right to set your city and sign in. Without a sign-in it shows the last known buildings.
 - **As a wallpaper on Windows:** use an app that accepts a web address, such as Lively Wallpaper.
 - **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).

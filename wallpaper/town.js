@@ -29,19 +29,38 @@ function buildScene(g, W, town, env) {
   land("#a9b9d2", far, "#c4cfdf");
   g.save(); g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, far(x) + 34 + 14 * Math.sin(x / 9)); g.lineTo(W + 8, 0); g.closePath(); g.clip(); land("#eef3fa", far); g.restore();
   land("#8398b0", near, "#9fb0bf");
-  land(snow ? "#b9c8d3" : "#7f9c82", x => 700 + 24 * Math.sin(x / 210 + 1) + 10 * Math.sin(x / 70), snow ? "#c9d5df" : "#8aa77a");
+  land(snow ? "#b9c8d3" : "#7f9c82", x => 650 + 24 * Math.sin(x / 210 + 1) + 10 * Math.sin(x / 70), snow ? "#c9d5df" : "#8aa77a");
   const pine = (x, y, h, c) => { rect(x - h * .04, y - h * .12, h * .08, h * .14, "#5a4634"); for (let i = 0; i < 4; i++) { const t = y - h * (.1 + i * .2), w = h * (.27 - i * .05); poly(c, x - w, t, x + w, t, x, t - h * .36); if (snow) poly("#eef4f8", x - w * .5, t - h * .18, x + w * .5, t - h * .18, x, t - h * .36); } };
   const oak = (x, y, h, c) => { rect(x - h * .05, y - h * .4, h * .1, h * .42, "#5f4a37"); g.fillStyle = c; for (const [a, b, q] of [[0, .72, .27], [-.2, .55, .22], [.2, .55, .22], [0, .5, .24]]) { g.beginPath(); g.arc(x + a * h, y - b * h, q * h, 0, 7); g.fill(); } g.fillStyle = snow ? "#f3f7facc" : "#ffffff18"; g.beginPath(); g.arc(x - h * .07, y - h * .82, h * .15, 0, 7); g.fill(); };
-  for (let i = 0; i < W / 14; i++) { const x = r() * W; pine(x, 712 + 24 * Math.sin(x / 210 + 1) + r() * 26, 26 + r() * 22, pick(leaf)); }
+  Array.from({ length: Math.round(W / 6) }, () => [r() * W, r()]).sort((a, b) => a[1] - b[1]).forEach(([x, d]) => pine(x, 664 + 22 * Math.sin(x / 210 + 1) * (1 - d) + d * 44, 24 + d * 14 + r() * 14, pick(leaf)));
 
-  // Town hill: row 0 is the crest, row 4 the foot
-  const crest = x => 806 - 215 * Math.exp(-(((x - cx) / 370) ** 2));
-  const rowY = (x, t) => crest(x) + (818 - crest(x)) * t / 4;
-  land(grass[0], crest, grass[1]);
-  // Road from the gate up to the crest
-  g.strokeStyle = snow ? "#b9b4ae" : "#c2a77c"; g.lineCap = "round";
-  const road = t => [cx + Math.sin(t * 5.6) * 70 * (1 - t) * (t > .02 ? 1 : 0) , rowY(cx, 4 * t)];
-  for (let i = 0; i < 60; i++) { const a = road(i / 60), b = road((i + 1) / 60); g.lineWidth = 8 + 16 * i / 60; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  // Valley floor. The valley runs left to right; y 700 is its far side and y 960 its near side.
+  const mixn = (a, b, t) => a + (b - a) * t, depth = y => mixn(.56, 1, Math.min(1, Math.max(0, (y - 715) / 200)));
+  land(grass[0], x => 706 + 5 * Math.sin(x / 120), grass[1]);
+  const dirt = snow ? "#b9b4ae" : "#c2a77c"; g.lineCap = "round";
+  // Fields
+  for (const [fx, y, w, h, c1] of [[.33, 752, 130, 24, "#c9b35f"], [.175, 782, 95, 22, "#a8a354"], [.865, 808, 100, 24, "#c9b35f"], [.73, 930, 160, 28, "#a8a354"], [.43, 938, 130, 24, "#c9b35f"]]) {
+    const x = fx * W; poly(snow ? "#cfd8df" : c1, x - w / 2 + 16, y - h / 2, x + w / 2 + 16, y - h / 2, x + w / 2 - 16, y + h / 2, x - w / 2 - 16, y + h / 2);
+    for (let i = 1; i < 9; i++) { const a = x - w / 2 + w * i / 9; line(snow ? "#aebbc6" : "#7d763f", 2, a + 16, y - h / 2, a - 16, y + h / 2); }
+  }
+  // Lake with a jetty and a boat
+  const water = { x: W * .27, y: 832, rx: 150, ry: 31 }, lake = new Path2D();
+  for (let i = 0; i <= 60; i++) { const a = i / 60 * 2 * Math.PI, k = 1 + .07 * Math.sin(a * 3 + 1) + .04 * Math.sin(a * 5); lake.lineTo(water.x + Math.cos(a) * water.rx * k, water.y + Math.sin(a) * water.ry * k); }
+  lake.closePath(); g.lineJoin = "round"; g.strokeStyle = snow ? "#eef4f8" : "#d3c596"; g.lineWidth = 7; g.stroke(lake); g.fillStyle = "#6fa3c4"; g.fill(lake);
+  line("#7a5a3e", 5, water.x + 158, water.y + 4, water.x + 104, water.y + 6); for (let i = 0; i < 3; i++) line("#5d432e", 3, water.x + 108 + i * 18, water.y + 6, water.x + 108 + i * 18, water.y + 14);
+  poly("#6b4830", water.x - 46, water.y - 4, water.x - 10, water.y - 4, water.x - 17, water.y + 5, water.x - 39, water.y + 5); line("#5d432e", 2, water.x - 28, water.y - 4, water.x - 28, water.y - 30); poly("#efe6d0", water.x - 26, water.y - 30, water.x - 26, water.y - 8, water.x - 10, water.y - 9);
+  // Valley road, from one gate to the other, passing in front of the lake and the hill
+  const roadY = x => 888 + 12 * Math.sin(x / 230 + 1);
+  g.strokeStyle = dirt; g.lineWidth = 13; g.beginPath(); for (let x = -10; x <= W + 10; x += 10) g.lineTo(x, roadY(x)); g.stroke();
+  // The hill: row 0 is the crest, row 4 the foot
+  const hw = Math.min(430, W * .3), foot = x => 772 + 56 * Math.sqrt(Math.max(0, 1 - ((x - cx) / hw) ** 2));
+  const crest = x => 772 - 222 * Math.exp(-((Math.abs(x - cx) / (hw * .64)) ** 3));
+  const rowY = (x, t) => mixn(crest(x), foot(x) - 4, t / 4);
+  const hg = g.createLinearGradient(0, 550, 0, 830); hg.addColorStop(0, snow ? "#e6edf3" : grass[0]); hg.addColorStop(1, snow ? "#c9d5e0" : grass[1]);
+  g.fillStyle = hg; g.beginPath(); for (let x = cx - hw; x <= cx + hw; x += 5) g.lineTo(x, crest(x)); for (let x = cx + hw; x >= cx - hw; x -= 5) g.lineTo(x, foot(x)); g.fill();
+  const road = t => [cx + Math.sin(t * 5.6) * 75 * (1 - t), rowY(cx, 4 * t)];
+  g.strokeStyle = dirt; for (let i = 0; i < 60; i++) { const a = road(i / 60), b = road((i + 1) / 60); g.lineWidth = 7 + 7 * i / 60; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+  g.lineWidth = 14; g.beginPath(); g.moveTo(cx, foot(cx) - 4); g.lineTo(cx, roadY(cx)); g.stroke();
 
   const roofs = ["#a5503c", "#8f4436", "#b2643f", "#6d5a74", "#50687d"], plaster = ["#eadfc6", "#dfcfae", "#e6d5bd", "#d3c6b2"];
   const roof = (x, y, w, h, c) => { poly(c, x - w * .58, y, x - w * .36, y - h, x + w * .36, y - h, x + w * .58, y); if (snow) poly("#f2f6fa", x - w * .5, y - h * .35, x - w * .36, y - h, x + w * .36, y - h, x + w * .5, y - h * .35); else for (let i = 1; i < 4; i++) line("#00000022", 1, x - w * (.36 + .055 * (4 - i)), y - h * i / 4, x + w * (.36 + .055 * (4 - i)), y - h * i / 4); };
@@ -91,58 +110,61 @@ function buildScene(g, W, town, env) {
     scaffold(x, y, b.w + 10, b.h * .68); crane(x + b.w / 2 + 20, y, b.h * .8, -1);
   }
 
-  // Give each project a place. Walls go around the foot of the hill; the first tower stands on the crest.
-  const spots = [[-165, 1], [165, 1], [-70, 2], [255, 2.6], [-270, 2.6], [110, 3.1], [-150, 3.3], [340, 3.6], [-370, 3.6], [95, 1.9]];
-  const placed = []; let wall = null, crestTaken = false;
+  // Give each project a place: farms and mills in the valley, everything else on the hill.
+  // "Walls" are the wooden palisades at both ends of the valley. The fort always stands on the hill,
+  // unless a project named fort, keep or castle says otherwise.
+  const hill = [[-150, 1.5], [165, 1.5], [-60, 2.3], [250, 2.6], [-255, 2.6], [105, 3.2], [-150, 3.4], [310, 3.5], [-330, 3.5]];
+  const valley = [[.35, 800], [.8, 868], [.2, 930], [.89, 768], [.5, 868]];
+  const placed = [], fort = { k: "keep", st: "Done", x: cx - 48, y: rowY(cx - 48, .25) }; let wall = null, crestTaken = false;
   for (const p of (town.projects || [])) {
     const kind = kindOf(p.name), st = ["Planned", "Building", "Done"].includes(p.status) ? p.status : "Planned";
-    if (kind === "wall" && !wall) { wall = st; continue; }
-    const k = kind === "wall" ? "keep" : kind;
-    if (k === "tower" && !crestTaken) { crestTaken = true; placed.push({ k, st, x: cx, t: 0 }); }
-    else if (spots.length) { const s = spots.shift(); placed.push({ k, st, x: cx + s[0], t: s[1] }); }
+    if (kind === "wall" && !wall) wall = st;
+    else if (kind === "keep" && !fort.set && /fort|keep|castle/i.test(p.name)) { fort.st = st; fort.set = true; }
+    else if (kind === "tower" && !crestTaken) { crestTaken = true; placed.push({ k: kind, st, x: cx + 78, y: rowY(cx + 78, .1) }); }
+    else { const k = kind === "wall" || kind === "keep" ? "hall" : kind, out = /farm|mill/.test(k), q = out ? valley : hill, s = q.shift(); if (s) placed.push({ k, st, x: out ? s[0] * W : cx + s[0], y: out ? s[1] : rowY(cx + s[0], s[1]) }); }
   }
-  // Draw from the back row to the front
-  const items = placed.map(p => ({ t: p.t, y: rowY(p.x, p.t), f: () => project(p.k, p.st, p.x, rowY(p.x, p.t)) }));
+  placed.push(fort); wall = wall || "Done";
+  const items = placed.map(p => ({ y: p.y, f: () => project(p.k, p.st, p.x, p.y) }));
+  const wet = (x, y) => ((x - water.x) / (water.rx + 34)) ** 2 + ((y - water.y) / (water.ry + 14)) ** 2 < 1;
+  const clearOf = (x, y, w) => !wet(x, y) && placed.every(p => Math.abs(p.x - x) > (B[p.k].w + w) / 2 + 4 || p.y - y > 34 || y - p.y > 36);
+  // Town centre on the hill
   for (let t = 0; t < 4; t++) {
-    const half = 190 + t * 82;
+    const half = Math.min(hw - 30, 185 + t * 62);
     for (let x = cx - half; x < cx + half; ) {
-      const w = 34 + r() * 18, hx = x + w / 2, ty = t + r() * .28, y = rowY(hx, ty), rx = road(ty / 4)[0];
-      const free = Math.abs(hx - rx) > w / 2 + 14 && placed.every(p => Math.abs(p.x - hx) > (B[p.k].w + w) / 2 + 4 || p.t - ty > .8 || ty - p.t > .65);
-      if (free) items.push(r() < .13 ? { t: ty, y, f: () => oak(hx, y, 48, pick(leaf)) } : { t: ty, y, f: () => house(hx, y, w, .92 + t * .06) });
+      const w = 31 + r() * 15, hx = x + w / 2, ty = t + .3 + r() * .28, y = rowY(hx, ty), rx = road(ty / 4)[0];
+      if (Math.abs(hx - rx) > w / 2 + 11 && clearOf(hx, y, w)) items.push(r() < .14 ? { y, f: () => oak(hx, y, 42, pick(leaf)) } : { y, f: () => house(hx, y, w, .86) });
       x += w + 5 + r() * 14;
     }
   }
-  items.sort((a, b) => a.y - b.y).forEach(i => i.f());
-
-  // Foreground meadow, river, walls
-  const footY = x => 832 + 16 * Math.cos((x - cx) / 330);
-  land(grass[0], x => footY(x) - 6 + Math.min(0, -Math.abs(x - cx) * .02 + 8), grass[1]);
-  if (wall) {
-    const L = cx - 505, R = cx + 505, seg = 101, sc = "#a9a5a6";
-    for (let i = 0; i < 10; i++) {
-      const x = L + seg * (i + .5), y = footY(x) + 6;
-      if (wall === "Planned") { rect(x - 2, y - 14, 4, 18, "#8d6a45"); line("#efe5cf", 1.5, x, y - 11, Math.min(x + seg, R), footY(x + seg) - 5); continue; }
-      const part = wall === "Done" ? 1 : [1, 1, .75, .45, 1, .85, .5, .25, .12, .3][i], h = 44 * part;
-      stone(x, y, seg + 2, h, sc); if (part === 1) teeth(x, y - h, seg, sc);
-      if (part < 1 && part > .2) { scaffold(x + 8, y, seg * .6, 50); }
-      if (part === .25) crane(x, y, 82, 1);
-    }
-    if (wall !== "Planned") for (let i = 0; i <= 10; i += 2) {
-      const gate = 0, x = L + seg * i + gate, y = footY(x) + 9, done = wall === "Done" || i < 5;
-      stone(x, y, 34, done ? 74 : 34, "#b5b0b0"); if (done) { teeth(x, y - 74, 38, "#b5b0b0"); win(x - 3, y - 56, 6, 12); if (i % 4 === 0) flag(x, y - 80, "#5b3fa0"); }
-    }
-    if (wall !== "Planned") { const y = footY(cx) + 11; for (const s of [-1, 1]) { stone(cx + s * 36, y, 30, 88, "#bab5b4"); teeth(cx + s * 36, y - 88, 34, "#bab5b4"); lights.push({ x: cx + s * 36 - 4, y: y - 44, w: 8, h: 11, k: 0, p: s }); } stone(cx, y, 44, 64, "#aba6a6"); teeth(cx, y - 64, 44); door(cx, y + 2, 30, 44); }
+  // Hamlets on the valley floor
+  for (const [hx, hy, n] of [[.245, 742, 7], [.165, 846, 4], [.385, 862, 5], [.815, 738, 6], [.855, 872, 6], [.57, 936, 6], [.29, 936, 5]]) {
+    const k = depth(hy); for (let i = 0; i < n; i++) { const x = hx * W + (i - (n - 1) / 2) * 50 * k + (r() - .5) * 14, y = hy + (i % 2 ? 13 : -9) * k + (r() - .5) * 5, w = (33 + r() * 13) * k; if (Math.abs(y - roadY(x)) > 9 && clearOf(x, y, w)) items.push({ y, f: () => house(x, y, w, k * .92) }); }
+    for (let i = 0; i < 3; i++) { const x = hx * W + (r() - .5) * n * 64 * k, y = hy - 17 * k; items.push({ y, f: () => oak(x, y, 44 * k, pick(leaf)) }); }
   }
-  // Road out of town and river
-  const ry = footY(cx) + 12;
-  g.fillStyle = snow ? "#b9b4ae" : "#c2a77c"; g.beginPath(); g.moveTo(cx - 13, ry); g.bezierCurveTo(cx - 10, 900, cx - 120, 900, cx - 190, 1000); g.lineTo(cx - 90, 1000); g.bezierCurveTo(cx - 50, 910, cx + 24, 900, cx + 13, ry); g.fill();
-  const river = new Path2D(); river.moveTo(0, 884); river.bezierCurveTo(W * .16, 862, W * .2, 935, W * .36, 1000); river.lineTo(W * .1, 1000); river.bezierCurveTo(W * .08, 950, W * .05, 930, 0, 932); river.closePath();
-  g.fillStyle = "#6fa3c4"; g.fill(river); g.strokeStyle = snow ? "#eef4f8" : "#d8c998"; g.lineWidth = 4; g.stroke(river);
-  // Trees frame the picture and stay clear of the gate and river
-  const trees = []; for (let i = 0; i < W / 16; i++) { const x = r() * W, y = 868 + r() * 150; const inRiver = x < W * .4 && y > 855 + x * .02; const d = Math.abs(x - cx); if (inRiver || d < 235 || d < 560 && y < 940) continue; trees.push([x, y, d < 560 ? .45 : 1]); }
-  trees.sort((a, b) => a[1] - b[1]).forEach(([x, y, k]) => { const h = (50 + (y - 850) * .55 + r() * 24) * k; r() < .55 ? pine(x, y, h * 1.25, pick(leaf)) : oak(x, y, h, pick(leaf)); });
+  // Palisades: each closes one end of the valley, from the far slope to the near one, with a gate on the road
+  const wood = ["#8a6642", "#7a5838", "#96714b"];
+  const post = (x, y, k, h) => { const w = 8.5 * k, H = 56 * k * h; g.fillStyle = pick(wood); g.beginPath(); g.moveTo(x - w / 2, y + 3); g.lineTo(x - w / 2, y - H); g.lineTo(x, y - H - 9 * k); g.lineTo(x + w / 2, y - H); g.lineTo(x + w / 2, y + 3); g.fill(); rect(x + w * .15, y - H, w * .35, H + 3, "#2a183022"); if (snow) poly("#f2f6fa", x - w * .35, y - H - 3 * k, x, y - H - 9 * k, x + w * .35, y - H - 3 * k); };
+  const watch = (x, y, k) => { const w = 34 * k, H = 88 * k; for (const a of [-1, 1]) line("#6b4c31", 5 * k, x + a * w * .5, y + 3, x + a * w * .4, y - H); line("#6b4c31", 3 * k, x - w * .5, y - 4, x + w * .42, y - H * .6); line("#6b4c31", 3 * k, x + w * .5, y - 4, x - w * .42, y - H * .6); rect(x - w * .6, y - H * .78, w * 1.2, 17 * k, "#86623f"); gable(x, y - H, w * 1.2, 22 * k, "#6d4a35"); lights.push({ x: x - 3 * k, y: y - H * .93, w: 6 * k, h: 8 * k, k: 0, p: x }); };
+  for (const [x0, x1, built] of [[.165, .03, .62], [.87, .985, .42]]) {
+    const at = t => [mixn(x0, x1, t) * W, mixn(706, 968, t)]; let gate = 0; for (let t = 0; t < 1; t += .002) { const [x, y] = at(t); if (y >= roadY(x)) { gate = t; break; } }
+    for (let t = 0; t < 1; ) {
+      const [x, y] = at(t), k = depth(y), d = Math.abs(t - gate);
+      if (wall === "Planned") { items.push({ y, f: () => { rect(x - 2, y - 14 * k, 4 * k, 17 * k, "#8d6a45"); poly("#d9a441", x, y - 14 * k, x + 10 * k, y - 11 * k, x, y - 7 * k); } }); t += .07; continue; }
+      if (d > .075) { const done = wall === "Done" || t < built || d < .13; const h = done ? .95 + r() * .1 : r() < .45 ? .3 + r() * .25 : 0; if (h) items.push({ y, f: () => post(x, y, k, h) }); }
+      t += .0115 + .006 * k;
+    }
+    if (wall !== "Planned") for (const o of [-.085, .085]) { const [x, y] = at(gate + o); items.push({ y: y + 2, f: () => watch(x, y, depth(y)) }); }
+    if (wall === "Building") { const [x, y] = at(built + (built < gate ? .1 : -.02)); items.push({ y: y + 1, f: () => { scaffold(x, y, 62 * depth(y), 62 * depth(y)); } }); }
+  }
+  // A few loose trees in the valley, then draw everything from back to front
+  for (let i = 0; i < 26; i++) { const x = (.17 + r() * .7) * W, y = 722 + r() * 225, k = depth(y); const onHill = Math.abs(x - cx) < hw + 12 && y < foot(x) + 14; if (wet(x, y) || onHill || Math.abs(y - roadY(x)) < 16) continue; items.push({ y, f: () => (i % 3 ? oak : pine)(x, y, 46 * k, pick(leaf)) }); }
+  items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+  // Near slope of the valley, with trees framing the picture
+  const nearY = x => 992 - 34 * (Math.abs(x / W - .5) * 2) ** 3 + 5 * Math.sin(x / 60);
+  land(snow ? "#c6d2dd" : grass[1], nearY, snow ? "#b4c2cf" : "#3f6339");
+  Array.from({ length: Math.round(W / 26) }, () => r() * W).forEach(x => { const e = Math.abs(x / W - .5) * 2, h = 34 + 62 * e ** 3 + r() * 18; (r() < .65 ? pine : oak)(x, nearY(x) + 14 + r() * 16, h, pick(leaf)); });
   // Keep only windows that can be seen: one covered by a house in front no longer has the window colour (#3b4152)
   const z = g.getTransform().a, cw = g.canvas.width, ch = g.canvas.height, px = g.getImageData(0, 0, cw, ch).data;
   const seen = lights.filter(l => { if (!l.k) return true; const X = Math.floor((l.x + l.w / 2) * z), Y = Math.floor((l.y + l.h / 2) * z), i = (Y * cw + X) * 4; return X >= 0 && X < cw && Y >= 0 && Y < ch && Math.abs(px[i] - 59) < 16 && Math.abs(px[i + 1] - 65) < 16 && Math.abs(px[i + 2] - 82) < 16; });
-  return { lights: seen, smokes, beacons, river, cx };
+  return { lights: seen, smokes, beacons, lake, water, cx };
 }

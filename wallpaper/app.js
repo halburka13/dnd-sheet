@@ -89,7 +89,7 @@ function refresh() {
     g.globalCompositeOperation = "destination-in"; all();
     // Lamps: people go to bed between 21:00 and 02:00 and get up between 05:00 and 08:00
     [glow, g] = canvas(); const late = h < 12 ? h + 24 : h; scene.on = scene.lights.filter(l => !l.k || (h >= 12 || h < 3 ? late < 21 + l.k * 5 : h > 5 + l.k * 3) || l.k > .93);
-    for (const l of scene.on) { const x = l.x + l.w / 2, y = l.y + l.h / 2, R = l.k ? 24 : 46, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, "rgba(255,178,84,.42)"); q.addColorStop(1, "rgba(255,150,60,0)"); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2); g.fillStyle = "#ffd98c"; g.fillRect(l.x, l.y, l.w, l.h); }
+    for (const l of scene.on) { const x = l.x + l.w / 2, y = l.y + l.h / 2, R = l.k ? Math.max(12, l.w * 3.3) : Math.min(46, l.w * 6), q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, "rgba(255,178,84,.42)"); q.addColorStop(1, "rgba(255,150,60,0)"); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2); g.fillStyle = "#ffd98c"; g.fillRect(l.x, l.y, l.w, l.h); }
   }
   $("tname").textContent = town.name; $("wx").textContent = `${place?.name || "Location not set"}: ${w0.name}${w0.temp == null ? "" : `, ${Math.round(w0.temp)} °C`}`;
 }
@@ -122,8 +122,9 @@ function draw(t, dt) {
   c.globalAlpha = 1;
   dragon(t); if (L.bright > .6 && !w0.rain && !w0.isSnow) birds(t);
   c.drawImage(lit, 0, 0, W, 1000);
-  // River glints
-  c.save(); c.clip(scene.river); c.fillStyle = rgb(L[1].map(v => mix(v, 255, .3)), .5); for (let i = 0; i < 26; i++) { const y = 868 + i * 5.2, x = (i * 137.5 + t * 9) % (W * .42) - 20; c.fillRect(x, y, 26 + 22 * Math.sin(t + i), 1.7); } c.restore();
+  // Lake: slow ripples, and the moon or sun shining on it
+  const wa = scene.water; c.save(); c.clip(scene.lake); c.fillStyle = rgb(L[1].map(v => mix(v, 255, .3)), .45); for (let i = 0; i < 16; i++) { const y = wa.y - wa.ry + i * 4.2, x = wa.x - wa.rx + (i * 97.5 + t * 5) % (wa.rx * 2.1) - 15; c.fillRect(x, y, 20 + 14 * Math.sin(t * .8 + i), 1.5); }
+  c.fillStyle = rgb(night > .5 ? [225, 228, 245] : [255, 236, 200], .5 * veil * (S0.sun.alt > 0 || S0.moon.alt > 5 ? 1 : 0)); for (let i = 0; i < 9; i++) { const w = 26 + 14 * Math.sin(t * 1.4 + i * 1.9); c.fillRect(wa.x + 40 - w / 2 + 4 * Math.sin(t + i), wa.y - wa.ry + 4 + i * 6.5, w, 1.8); } c.restore();
   // Lamps, with a slow shared breath and a few that flicker
   const lamp = clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3);
   if (lamp > .01) { c.globalCompositeOperation = "lighter"; c.globalAlpha = lamp * (.93 + .07 * Math.sin(t * 1.7)); c.drawImage(glow, 0, 0, W, 1000); c.fillStyle = "#ff9c3c"; for (const l of scene.on) { if (l.k > .3) continue; c.globalAlpha = lamp * .22 * (1 + Math.sin(t * 6 + l.p) * Math.sin(t * 2.3 + l.p * 3)); c.fillRect(l.x - 1, l.y - 1, l.w + 2, l.h + 2); } c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; }
