@@ -102,7 +102,7 @@ function makeClouds() {
 const orb = b => [W * (.5 + b.ha / Math.PI * .84), 655 - Math.sin(b.alt * Math.PI / 180) * 640];
 let flash = 0, nextFlash = 3, last = 0;
 function frame(ms) {
-  requestAnimationFrame(frame); if (ms - last < 32) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; draw(ms / 1000, dt);
+  requestAnimationFrame(frame); if (window.wpPause || ms - last < 32) return; /* the Windows app sets wpPause while a window covers the desktop */ const dt = Math.min(.1, (ms - last) / 1000); last = ms; draw(ms / 1000, dt);
 }
 function draw(t, dt) {
   c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; const night = 1 - L.bright, clear = 1 - clamp(w0.cloud / 110), wind = w0.wind || 5;

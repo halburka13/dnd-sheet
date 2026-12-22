@@ -45,7 +45,7 @@ https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated 
 
 - **Buildings:** each town project is drawn by its name and status. *Planned* shows marker flags, *Building* shows scaffolding, *Done* shows the finished building. Known types: tower, temple, tavern, market, forge, mill, farm; anything else becomes a hall. "Walls" are the wooden palisades at both ends of the valley. The fort on the hill is always there, unless a project named fort, keep or castle gives it another status.
 - **Settings:** move the mouse and click the gear at the bottom right to set your city and sign in. Without a sign-in it shows the last known buildings.
-- **As a wallpaper on Windows:** use an app that accepts a web address, such as Lively Wallpaper.
+- **As a wallpaper on Windows:** the small tray app in `wallpaper/windows/` shows the page behind the desktop icons and pauses it while a maximized or full-screen window is in use. Build it with the .NET 11 SDK: `dotnet publish wallpaper/windows -c Release -o ../EvermoreWallpaper`, then run `EvermoreWallpaper.exe`. Right-click its tray icon for settings, pause, start with Windows and exit. Starting it a second time opens the settings.
 - **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).
 - **Code:** `wallpaper/town.js` draws the land and buildings; `wallpaper/app.js` handles time, weather, sync and motion.
 
