@@ -104,7 +104,7 @@ function makeClouds() {
 const orb = b => [W * (.5 + b.ha / Math.PI * .84), 655 - Math.sin(b.alt * Math.PI / 180) * 640];
 let flash = 0, nextFlash = 3, last = 0;
 function frame(ms) {
-  requestAnimationFrame(frame); if (window.wpPause || ms - last < 32) return; /* the Windows app sets wpPause while a window covers the desktop */ const dt = Math.min(.1, (ms - last) / 1000); last = ms; draw(ms / 1000, dt);
+  requestAnimationFrame(frame); if (window.wpPause) { if (real?.busy() && real.step()) dirtyMix = true; return; } if (ms - last < 32) return; /* the Windows app sets wpPause while a window covers the desktop */ const dt = Math.min(.1, (ms - last) / 1000); last = ms; draw(ms / 1000, dt);
 }
 function draw(t, dt) { c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; real ? drawReal(t) : drawFlat(t, dt); drawWeather(t, dt); }
 function drawFlat(t, dt) {
@@ -153,8 +153,8 @@ function dragon(t) { // crosses the sky about once every ten minutes
 /* ---------- The realistic version (real.js) ---------- */
 const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), times = (a, k) => a.map(v => v * k);
 let mixing = null, skyArgs = {}, land3d = null, dirtyMix = true, skyCv = null, tick = 0;
-// The sun rises on the left, passes behind us and sets on the right, so the town is front-lit by day and glows against the light at dusk
-function sunDir(b) { const s = clamp(b.ha / (b.set || 1), -1, 1), p = Math.sign(s || 1) * (17 + 158 * Math.pow(1 - Math.abs(s), .8)) * Math.PI / 180, a = b.alt * Math.PI / 180; return [Math.sin(p) * Math.cos(a), Math.sin(a), -Math.cos(p) * Math.cos(a)]; }
+// We look north: the sun rises on the left, passes behind our left shoulder at noon (so shadows give depth) and sets on the right
+function sunDir(b) { const u = Math.pow((clamp(b.ha / (b.set || 1), -1, 1) + 1) / 2, 1.35), p = -(17 + 326 * u) * Math.PI / 180, a = b.alt * Math.PI / 180; return [Math.sin(p) * Math.cos(a), Math.sin(a), -Math.cos(p) * Math.cos(a)]; }
 function lightReal(h, e) {
   if (real.lost()) { if (Date.now() - store.get("lost", 0) > 60e3) { store.set("lost", Date.now()); location.reload(); } return; }
   const m = e.month, winter = m === 11 || m < 3, env = { snow: e.snow ? 1 : 0, bare: winter ? .85 : m === 10 ? .45 : 0, autumn: m === 9 ? .85 : m === 10 ? .95 : m === 8 ? .3 : winter ? .3 : 0, dry: winter ? .5 : m > 5 && m < 9 ? .5 : 0 };
@@ -167,10 +167,10 @@ function lightReal(h, e) {
   const late = h < 12 ? h + 24 : h, step5 = v => Math.round(clamp(v) * 20) / 20, on = h >= 12 || h < 3 ? [step5((late - 21) / 5), 1] : [0, h < 5 ? -1 : step5((h - 5) / 3)];
   const side = S0.moon.ha < 0 ? -1 : 1, ma = Math.max(12, S0.moon.alt) * Math.PI / 180, dir = bySun ? sunDir({ ...S0.sun, alt: Math.max(alt, 1.2) }) : [side * .85 * Math.cos(ma), Math.sin(ma), .52 * Math.cos(ma)];
   real.setLight(dir, on);
-  const w = Math.sqrt(clamp(alt / 28)), sunC = bySun ? times([1, mix(.45, .93, w), mix(.17, .8, w)], 2.75 * ramp(-1.8, 9, alt) * open) : times([.4, .55, 1], .17 * open * Math.sin(S0.phase * Math.PI) * ramp(-3, -9, alt));
-  const dusk = mix3([.017, .026, .06], [.2, .18, .27], ramp(-13, -1, alt)), dayC = mix3([.4, .58, .92], [.66, .72, .8], ramp(.3, .9, cloud)), skyC = times(mix3(dusk, dayC, ramp(-3, 15, alt)), (1 - w0.rain * .35) * (w0.fog ? 1.1 : 1));
+  const w = Math.sqrt(clamp(alt / 28)), sunC = bySun ? times([1, mix(.45, .93, w), mix(.17, .8, w)], 3.5 * ramp(-1.8, 9, alt) * open) : times([.42, .56, 1], .34 * open * Math.sin(S0.phase * Math.PI) * ramp(-3, -9, alt));
+  const dusk = mix3([.032, .046, .1], [.2, .18, .27], ramp(-13, -1, alt)), dayC = mix3([.3, .43, .7], [.95, 1.02, 1.1], ramp(.3, .9, cloud)), skyC = times(mix3(dusk, dayC, ramp(-3, 15, alt)), (1 - w0.rain * .35) * (w0.fog ? 1.1 : 1));
   const hor = L[1].map(v => v / 255), night = 1 - L.bright;
-  mixing = { cSky: skyC, cSun: sunC, cFog: mix3(hor, times([.8, .84, .9], L.bright), w0.fog ? .35 * L.bright : 0), cSkyR: hor.map(v => Math.pow(v, 2.2) * .95), uLampI: clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3) * .66, uFog: w0.fog ? 5.5 : .75 + w0.rain * 1.4 + (w0.isSnow ? 1.6 : 0) + cloud * .2, uMist: w0.fog ? .95 : .1 + .32 * ramp(12, 2, alt) * ramp(-8, 0, alt) + w0.rain * .15, uExp: mix(1.5, 1.02, L.bright), uSatu: mix(.94, .84, cloud) };
+  mixing = { cSky: skyC, cSun: sunC, cFog: mix3(hor, times([.8, .84, .9], L.bright), w0.fog ? .35 * L.bright : 0), cSkyR: hor.map(v => Math.pow(v, 2.2) * .95), uLampI: clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3) * 1.05, uFog: w0.fog ? 5.5 : .6 + w0.rain * 1.4 + (w0.isSnow ? 1.6 : 0) + cloud * .2, uMist: w0.fog ? .95 : .03 + .32 * ramp(12, 2, alt) * ramp(-8, 0, alt) + w0.rain * .15, uExp: mix(1.5, 1.02, L.bright), uSatu: mix(.94, .84, cloud) };
   dirtyMix = true;
   const moonY = .69 + .235 * clamp(Math.sin(S0.moon.alt * Math.PI / 180) / .9), veil = clamp(1.3 - cloud, .12, 1);
   skyArgs = { cTop: L[0].map(v => v / 255), cHor: hor, cSunC: times([1, mix(.55, .95, w), mix(.24, .85, w)], ramp(-9, 1, alt) * mix(1, .25, cloud)), uSun: sunDir(S0.sun), uMoon: [(.5 + clamp(S0.moon.ha / Math.PI, -.5, .5) * .8) * W / 1000, moonY, S0.moon.alt > -2 ? veil : 0], uCloud: cloud, uDark: clamp(w0.rain * .9 + (cloud > .85 ? .25 : 0)), uNight: ramp(2, -9, alt), uPhase: S0.phase, uWind: w0.wind || 5 };
@@ -188,7 +188,7 @@ function drawReal(t) {
   const glowA = mixing.uLampI; c.globalCompositeOperation = "lighter"; if (glowA > .05) for (const q of scene.lamps) { if (!real.lit(q.l) || q.l.k > .22 || q.l.power < 0) continue; const R = 2.6 * q.s, a = glowA * .3 * clamp(.5 + .5 * Math.sin(t * 5 + q.p) * Math.sin(t * 2.1 + q.p * 3)); soft(q.x, q.y, R, [255, 150, 60], a); }
   for (const b of scene.beacons) { const y = b.y + 2.5 * Math.sin(t); soft(b.x, y, 34 + 4 * Math.sin(t * 2), [130, 100, 255], .28 + night * .4); soft(b.x, y, 7, [225, 215, 255], .95); } c.globalCompositeOperation = "source-over";
   // Chimney smoke: soft puffs that widen and drift with the wind
-  const sm = L[2].map(v => v * .8 + 22 * L.bright + 6); for (const s of scene.smokes) for (let i = 0; i < 7; i++) { const a = (t * .07 + s.p + i / 7) % 1; soft(s.x + a * a * (10 + wind * 2.6) + 1.6 * Math.sin(t * .8 + i * 2 + s.p), s.y - a * 46, 1.8 + a * 11, sm, .26 * (1 - a) * Math.min(1, a * 9)); }
+  const sm = L[2].map(v => v * .8 + 22 * L.bright + 6); for (const s of scene.smokes) for (let i = 0; i < 7; i++) { const a = (t * .07 + s.p + i / 7) % 1; soft(s.x + a * a * (8 + wind * 1.7) + 1 * Math.sin(t * .8 + i * 2 + s.p), s.y - a * 30, 1 + a * 6, sm, .2 * (1 - a) * Math.min(1, a * 9)); }
 }
 const puffs = new Map(); // one small blurred dot per colour, reused
 function soft(x, y, R, col, a) { const k = col.map(v => Math.round(v / 8) * 8).join(); let p = puffs.get(k); if (!p) { if (puffs.size > 40) puffs.clear(); p = document.createElement("canvas"); p.width = p.height = 64; const g = p.getContext("2d"), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, `rgba(${k},1)`); q.addColorStop(.4, `rgba(${k},.42)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); puffs.set(k, p); } c.globalAlpha = clamp(a); c.drawImage(p, x - R, y - R, 2 * R, 2 * R); c.globalAlpha = 1; }
