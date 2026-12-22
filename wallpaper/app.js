@@ -13,7 +13,7 @@ function sky(d) {
   const lat = (place?.lat ?? 40) * Math.PI / 180, lon = place?.lon ?? -d.getTimezoneOffset() / 4;
   const n = d / 864e5 + 2440587.5 - 2451545, g = (357.529 + .98560028 * n) * Math.PI / 180, q = 280.459 + .98564736 * n;
   const lam = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * Math.PI / 180, e = 23.439 * Math.PI / 180;
-  const at = l => { const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), de = Math.asin(Math.sin(e) * Math.sin(l)); let ha = ((280.46062 + 360.98564737 * n + lon) * Math.PI / 180 - ra) % (2 * Math.PI); if (ha > Math.PI) ha -= 2 * Math.PI; if (ha < -Math.PI) ha += 2 * Math.PI; return { ha, alt: Math.asin(Math.sin(lat) * Math.sin(de) + Math.cos(lat) * Math.cos(de) * Math.cos(ha)) * 180 / Math.PI }; };
+  const at = l => { const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), de = Math.asin(Math.sin(e) * Math.sin(l)); let ha = ((280.46062 + 360.98564737 * n + lon) * Math.PI / 180 - ra) % (2 * Math.PI); if (ha > Math.PI) ha -= 2 * Math.PI; if (ha < -Math.PI) ha += 2 * Math.PI; return { ha, set: Math.acos(clamp(-Math.tan(lat) * Math.tan(de), -1, 1)), alt: Math.asin(Math.sin(lat) * Math.sin(de) + Math.cos(lat) * Math.cos(de) * Math.cos(ha)) * 180 / Math.PI }; };
   const phase = ((n - 5.597661) / 29.530588 % 1 + 1) % 1; // 0 new, .5 full
   return { sun: at(lam), moon: at(lam + phase * 2 * Math.PI), phase };
 }
@@ -67,6 +67,7 @@ async function loadTown() {
 }
 
 /* ---------- Picture ---------- */
+let real = null; try { real = Q.get("style") === "drawn" ? null : Real.create(); } catch (e) { console.warn("3D is not available, using the drawn version:", e.message); }
 let W = 1778, S = 1, scene, day, lit, glow, S0, L, w0, key = "", tintKey = "";
 const canvas = () => { const k = document.createElement("canvas"); k.width = cv.width; k.height = cv.height; const g = k.getContext("2d"); g.scale(S, S); return [k, g]; };
 function refresh() {
@@ -75,14 +76,15 @@ function refresh() {
   if (k !== key) {
     key = k; tintKey = ""; const q = Math.min(devicePixelRatio || 1, 2560 / innerWidth);
     cv.width = Math.max(1, Math.round(innerWidth * q)); cv.height = Math.max(1, Math.round(innerHeight * q)); S = cv.height / 1000; W = cv.width / S;
-    const [a, g] = canvas(); day = a; scene = buildScene(g, W, town, env); makeClouds();
+    if (!real) { const [a, g] = canvas(); day = a; scene = buildScene(g, W, town, env); } makeClouds();
   }
   S0 = sky(d); L = light(S0.sun.alt);
   const grey = clamp(w0.cloud / 100 * .55 + w0.rain * .3), bright = clamp((S0.sun.alt + 10) / 22);
   const dull = (a, f) => { const m = a[0] * .3 + a[1] * .5 + a[2] * .2; return a.map((v, i) => mix(v, (m * .82 + [0, 3, 9][i]) * (1 - w0.rain * .22), f)); };
   L = [dull(L[0], grey), dull(L[1], grey), dull(L[2], grey * .8)]; L.bright = bright;
   const h = d.getHours() + d.getMinutes() / 60, tk = L.flat().map(v => v | 0) + "|" + Math.floor(h * 6);
-  if (tk !== tintKey) {
+  if (real) lightReal(h, env);
+  else if (tk !== tintKey) {
     tintKey = tk; let g; [lit, g] = canvas(); const all = () => g.drawImage(day, 0, 0, W, 1000);
     all(); g.globalCompositeOperation = "multiply"; g.fillStyle = rgb(L[2]); g.fillRect(0, 0, W, 1000);
     g.globalCompositeOperation = "source-over"; const hz = g.createLinearGradient(0, 380, 0, 740); hz.addColorStop(0, rgb(L[1], .5)); hz.addColorStop(1, rgb(L[1], 0)); g.fillStyle = hz; g.fillRect(0, 0, W, 760);
@@ -104,8 +106,9 @@ let flash = 0, nextFlash = 3, last = 0;
 function frame(ms) {
   requestAnimationFrame(frame); if (window.wpPause || ms - last < 32) return; /* the Windows app sets wpPause while a window covers the desktop */ const dt = Math.min(.1, (ms - last) / 1000); last = ms; draw(ms / 1000, dt);
 }
-function draw(t, dt) {
-  c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; const night = 1 - L.bright, clear = 1 - clamp(w0.cloud / 110), wind = w0.wind || 5;
+function draw(t, dt) { c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; real ? drawReal(t) : drawFlat(t, dt); drawWeather(t, dt); }
+function drawFlat(t, dt) {
+  const night = 1 - L.bright, clear = 1 - clamp(w0.cloud / 110), wind = w0.wind || 5;
   let q = c.createLinearGradient(0, 0, 0, 690); q.addColorStop(0, rgb(L[0])); q.addColorStop(1, rgb(L[1])); c.fillStyle = q; c.fillRect(0, 0, W, 1000);
   if (night > .3) { c.fillStyle = "#fff"; for (const s of stars) { c.globalAlpha = (night - .3) * 1.3 * clear * (.55 + .4 * Math.sin(t * 1.3 + s[3])); if (c.globalAlpha > .02) c.fillRect(s[0], s[1], s[2] * 1.5, s[2] * 1.5); } c.globalAlpha = 1; }
   const halo = (x, y, R, col, a) => { const h = c.createRadialGradient(x, y, 0, x, y, R); h.addColorStop(0, rgb(col, a)); h.addColorStop(1, rgb(col, 0)); c.fillStyle = h; c.fillRect(x - R, y - R, 2 * R, 2 * R); };
@@ -131,8 +134,11 @@ function draw(t, dt) {
   for (const b of scene.beacons) { const y = b.y + 5 * Math.sin(t); c.globalCompositeOperation = "lighter"; halo(b.x, y, 62 + 6 * Math.sin(t * 2), [140, 110, 255], .3 + night * .35); c.globalCompositeOperation = "source-over"; c.fillStyle = "#cbbcff"; c.beginPath(); c.moveTo(b.x, y - 13); c.lineTo(b.x + 7, y); c.lineTo(b.x, y + 13); c.lineTo(b.x - 7, y); c.fill(); }
   // Chimney smoke
   const sm = L[2].map(v => v * .86 + 12); for (const s of scene.smokes) for (let i = 0; i < 6; i++) { const a = (t * .13 + s.p + i / 6) % 1; c.fillStyle = rgb(sm, .3 * (1 - a) * Math.min(1, a * 8)); c.beginPath(); c.arc(s.x + a * a * (12 + wind * 2.4) + 3 * Math.sin(t + i * 2 + s.p), s.y - a * 62, 3 + a * 10, 0, 7); c.fill(); }
-  if (w0.fog || w0.rain > .5) for (let i = 0; i < 5; i++) { const y = 610 + i * 72, x = Math.sin(t * .03 + i * 2) * 200, a = w0.fog ? .36 : .1, h = c.createLinearGradient(0, y - 90, 0, y + 90); h.addColorStop(0, rgb(L[1], 0)); h.addColorStop(.5, rgb(L[1].map(v => mix(v, 215, .25 * L.bright)), a * (.8 + .2 * Math.sin(x / 60)))); h.addColorStop(1, rgb(L[1], 0)); c.fillStyle = h; c.fillRect(0, y - 90, W, 180); }
-  if (w0.isSnow) { c.fillStyle = rgb([mix(170, 255, L.bright), mix(180, 255, L.bright), mix(215, 255, L.bright)], .9); c.beginPath(); for (const d of drops) { const y = (d[1] + t * .055 * d[2]) % 1 * 1020, x = ((d[0] * W + Math.sin(t * .7 + d[1] * 40) * 18 + t * wind * 1.5) % W + W) % W; c.moveTo(x + 3, y); c.arc(x, y, 1.2 + d[2] * 1.6, 0, 7); } c.fill(); }
+}
+function drawWeather(t, dt) {
+  const wind = w0.wind || 5;
+  if (w0.fog || w0.rain > .5) for (let i = 0; i < 5; i++) { const y = 610 + i * 72, x = Math.sin(t * .03 + i * 2) * 200, a = (w0.fog ? .36 : .1) * (real ? .45 : 1), h = c.createLinearGradient(0, y - 90, 0, y + 90); h.addColorStop(0, rgb(L[1], 0)); h.addColorStop(.5, rgb(L[1].map(v => mix(v, 215, .25 * L.bright)), a * (.8 + .2 * Math.sin(x / 60)))); h.addColorStop(1, rgb(L[1], 0)); c.fillStyle = h; c.fillRect(0, y - 90, W, 180); }
+  if (w0.isSnow) { c.fillStyle = rgb([mix(170, 255, L.bright), mix(180, 255, L.bright), mix(215, 255, L.bright)], .9); c.beginPath(); for (const d of drops) { const y = (d[1] + t * .055 * d[2]) % 1 * 1020, x = ((d[0] * W + Math.sin(t * .7 + d[1] * 40) * 18 + t * wind * 1.5) % W + W) % W; c.moveTo(x + 3, y); c.arc(x, y, (1.2 + d[2] * 1.6) * (real ? .62 : 1), 0, 7); } c.fill(); }
   else if (w0.rain) { const n = drops.length * w0.rain, sl = 4 + wind * .5; c.strokeStyle = rgb([mix(130, 215, L.bright), mix(150, 228, L.bright), mix(200, 245, L.bright)], .42); c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < n; i++) { const d = drops[i], a = (d[1] + t * 1.05 * d[2]) % 1, y = a * 1060 - 30, x = (d[0] * (W + 200) + a * sl * 34) % (W + 200) - 100; c.moveTo(x, y); c.lineTo(x + sl * .8, y + 25 * d[2]); } c.stroke(); }
   if (w0.storm) { if (t > nextFlash) { flash = .42; nextFlash = t + 14 + Math.random() * 40; } if (flash > .01) { c.fillStyle = `rgba(215,222,255,${flash})`; c.fillRect(0, 0, W, 1000); flash *= Math.pow(.02, dt); } }
 }
@@ -143,6 +149,49 @@ function dragon(t) { // crosses the sky about once every ten minutes
   c.moveTo(62, -12); c.lineTo(44, -17); c.quadraticCurveTo(28, -6, 12, -8); c.quadraticCurveTo(-22, -10, -78, 8); c.lineTo(-92, 2); c.lineTo(-88, 16); c.lineTo(-74, 13); c.quadraticCurveTo(-16, 12, 14, 6); c.quadraticCurveTo(34, 4, 46, -8); c.closePath(); c.fill();
   for (const [o, k] of [[6, 1], [-4, .8]]) { c.beginPath(); c.moveTo(o + 12, -4); c.lineTo(o + 2, -58 * f * k - 10); c.lineTo(o - 46, -44 * f * k); c.quadraticCurveTo(o - 34, -18 * f, o - 27, -20 * f * k); c.quadraticCurveTo(o - 20, -6 * f, o - 14, 2); c.closePath(); c.fill(); } c.restore();
 }
+
+/* ---------- The realistic version (real.js) ---------- */
+const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), times = (a, k) => a.map(v => v * k);
+let mixing = null, skyArgs = {}, land3d = null, dirtyMix = true, skyCv = null, tick = 0;
+// The sun rises on the left, passes behind us and sets on the right, so the town is front-lit by day and glows against the light at dusk
+function sunDir(b) { const s = clamp(b.ha / (b.set || 1), -1, 1), p = Math.sign(s || 1) * (17 + 158 * Math.pow(1 - Math.abs(s), .8)) * Math.PI / 180, a = b.alt * Math.PI / 180; return [Math.sin(p) * Math.cos(a), Math.sin(a), -Math.cos(p) * Math.cos(a)]; }
+function lightReal(h, e) {
+  if (real.lost()) { if (Date.now() - store.get("lost", 0) > 60e3) { store.set("lost", Date.now()); location.reload(); } return; }
+  const m = e.month, winter = m === 11 || m < 3, env = { snow: e.snow ? 1 : 0, bare: winter ? .85 : m === 10 ? .45 : 0, autumn: m === 9 ? .85 : m === 10 ? .95 : m === 8 ? .3 : winter ? .3 : 0, dry: winter ? .5 : m > 5 && m < 9 ? .5 : 0 };
+  if (real.setScene(town, env, cv.width, cv.height)) {
+    land3d = null; const at = p => { const q = real.project(p); return { x: q[0] * W, y: q[1] * 1000, s: q[2] }; }, ring = real.shore(), lake = new Path2D(); ring.forEach(q => lake.lineTo(q[0] * W, q[1] * 1000)); lake.closePath();
+    const xs = ring.map(q => q[0] * W), ys = ring.map(q => q[1] * 1000), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    scene = { on: [], lights: [], lake, water: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2 }, smokes: real.info.smokes.map(s => ({ ...at(s.p), p: s.t })), beacons: real.info.beacons.map(b => at(b.p)), lamps: real.info.lamps.map(l => ({ ...at(l.p), l, p: l.p[0] * 7 })) };
+  }
+  const alt = S0.sun.alt, cloud = w0.cloud / 100, open = (1 - ramp(.35, .98, cloud) * .9) * (1 - w0.rain * .75) * (w0.fog ? .25 : 1), moonUp = S0.moon.alt > 2, bySun = alt > -3 || !moonUp;
+  const late = h < 12 ? h + 24 : h, step5 = v => Math.round(clamp(v) * 20) / 20, on = h >= 12 || h < 3 ? [step5((late - 21) / 5), 1] : [0, h < 5 ? -1 : step5((h - 5) / 3)];
+  const side = S0.moon.ha < 0 ? -1 : 1, ma = Math.max(12, S0.moon.alt) * Math.PI / 180, dir = bySun ? sunDir({ ...S0.sun, alt: Math.max(alt, 1.2) }) : [side * .85 * Math.cos(ma), Math.sin(ma), .52 * Math.cos(ma)];
+  real.setLight(dir, on);
+  const w = Math.sqrt(clamp(alt / 28)), sunC = bySun ? times([1, mix(.45, .93, w), mix(.17, .8, w)], 2.75 * ramp(-1.8, 9, alt) * open) : times([.4, .55, 1], .17 * open * Math.sin(S0.phase * Math.PI) * ramp(-3, -9, alt));
+  const dusk = mix3([.017, .026, .06], [.2, .18, .27], ramp(-13, -1, alt)), dayC = mix3([.4, .58, .92], [.66, .72, .8], ramp(.3, .9, cloud)), skyC = times(mix3(dusk, dayC, ramp(-3, 15, alt)), (1 - w0.rain * .35) * (w0.fog ? 1.1 : 1));
+  const hor = L[1].map(v => v / 255), night = 1 - L.bright;
+  mixing = { cSky: skyC, cSun: sunC, cFog: mix3(hor, times([.8, .84, .9], L.bright), w0.fog ? .35 * L.bright : 0), cSkyR: hor.map(v => Math.pow(v, 2.2) * .95), uLampI: clamp(night * 1.25 - .1 + (w0.rain + (w0.fog ? .5 : 0)) * .3) * .66, uFog: w0.fog ? 5.5 : .75 + w0.rain * 1.4 + (w0.isSnow ? 1.6 : 0) + cloud * .2, uMist: w0.fog ? .95 : .1 + .32 * ramp(12, 2, alt) * ramp(-8, 0, alt) + w0.rain * .15, uExp: mix(1.5, 1.02, L.bright), uSatu: mix(.94, .84, cloud) };
+  dirtyMix = true;
+  const moonY = .69 + .235 * clamp(Math.sin(S0.moon.alt * Math.PI / 180) / .9), veil = clamp(1.3 - cloud, .12, 1);
+  skyArgs = { cTop: L[0].map(v => v / 255), cHor: hor, cSunC: times([1, mix(.55, .95, w), mix(.24, .85, w)], ramp(-9, 1, alt) * mix(1, .25, cloud)), uSun: sunDir(S0.sun), uMoon: [(.5 + clamp(S0.moon.ha / Math.PI, -.5, .5) * .8) * W / 1000, moonY, S0.moon.alt > -2 ? veil : 0], uCloud: cloud, uDark: clamp(w0.rain * .9 + (cloud > .85 ? .25 : 0)), uNight: ramp(2, -9, alt), uPhase: S0.phase, uWind: w0.wind || 5 };
+}
+function drawReal(t) {
+  if (!mixing) return; const night = 1 - L.bright, wind = w0.wind || 5;
+  if (real.step()) dirtyMix = true;
+  if (dirtyMix) { const m = real.mixDown(mixing); if (m) { if (!land3d || land3d.width !== cv.width || land3d.height !== cv.height) { land3d = document.createElement("canvas"); land3d.width = cv.width; land3d.height = cv.height; } const g = land3d.getContext("2d"); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(m, 0, 0); dirtyMix = false; } }
+  if (!skyCv || tick++ % 2 === 0) skyCv = real.sky({ ...skyArgs, uT: t }); // clouds move slowly, so half the frames are enough
+  c.drawImage(skyCv, 0, 0, W, 1000); c.save(); c.globalAlpha = .85; c.translate(W * .1, 20); c.scale(.62, .62); dragon(t); c.restore(); if (L.bright > .6 && !w0.rain && !w0.isSnow) { c.save(); c.translate(0, 30); c.scale(.7, .7); birds(t); c.restore(); }
+  if (!land3d) return; c.drawImage(land3d, 0, 0, W, 1000);
+  // Moving glints on the lake
+  const wa = scene.water, hi = L[1].map(v => mix(v, 255, .35)); c.save(); c.clip(scene.lake); c.lineCap = "round"; for (let i = 0; i < 34; i++) { const y = wa.y - wa.ry + (i * .618 % 1) * wa.ry * 2, x = wa.x - wa.rx + ((i * 97.5 + t * (2 + wind * .25)) % (wa.rx * 2)), a = Math.sin(t * .9 + i * 2.4); if (a <= 0) continue; c.strokeStyle = rgb(hi, .2 * a); c.lineWidth = .9; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 7 + 9 * a, y); c.stroke(); } c.restore();
+  // Lamps breathe a little; a few flicker
+  const glowA = mixing.uLampI; c.globalCompositeOperation = "lighter"; if (glowA > .05) for (const q of scene.lamps) { if (!real.lit(q.l) || q.l.k > .22 || q.l.power < 0) continue; const R = 2.6 * q.s, a = glowA * .3 * clamp(.5 + .5 * Math.sin(t * 5 + q.p) * Math.sin(t * 2.1 + q.p * 3)); soft(q.x, q.y, R, [255, 150, 60], a); }
+  for (const b of scene.beacons) { const y = b.y + 2.5 * Math.sin(t); soft(b.x, y, 34 + 4 * Math.sin(t * 2), [130, 100, 255], .28 + night * .4); soft(b.x, y, 7, [225, 215, 255], .95); } c.globalCompositeOperation = "source-over";
+  // Chimney smoke: soft puffs that widen and drift with the wind
+  const sm = L[2].map(v => v * .8 + 22 * L.bright + 6); for (const s of scene.smokes) for (let i = 0; i < 7; i++) { const a = (t * .07 + s.p + i / 7) % 1; soft(s.x + a * a * (10 + wind * 2.6) + 1.6 * Math.sin(t * .8 + i * 2 + s.p), s.y - a * 46, 1.8 + a * 11, sm, .26 * (1 - a) * Math.min(1, a * 9)); }
+}
+const puffs = new Map(); // one small blurred dot per colour, reused
+function soft(x, y, R, col, a) { const k = col.map(v => Math.round(v / 8) * 8).join(); let p = puffs.get(k); if (!p) { if (puffs.size > 40) puffs.clear(); p = document.createElement("canvas"); p.width = p.height = 64; const g = p.getContext("2d"), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, `rgba(${k},1)`); q.addColorStop(.4, `rgba(${k},.42)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); puffs.set(k, p); } c.globalAlpha = clamp(a); c.drawImage(p, x - R, y - R, 2 * R, 2 * R); c.globalAlpha = 1; }
 
 /* ---------- Settings ---------- */
 let sleep; addEventListener("pointermove", () => { document.body.classList.add("awake"); clearTimeout(sleep); sleep = setTimeout(() => document.body.classList.remove("awake"), 2500); });
@@ -155,7 +204,7 @@ $("pick").onchange = () => { store.set("pick", $("pick").value); useTown(); };
 
 /* ---------- Start ---------- */
 refresh(); addEventListener("resize", refresh); setInterval(refresh, 30e3);
-if (Q.has("still")) draw(+Q.get("still") || 12, .03); else requestAnimationFrame(frame);
+if (Q.has("still")) { while (real?.busy()) real.step(true); draw(+Q.get("still") || 12, .03); } else requestAnimationFrame(frame);
 loadWeather(); setInterval(loadWeather, 15 * 60e3);
 // Same sign-in as the character and town apps
 if (window.supabase && window.SYNC_CONFIG && !testTown) { sb = supabase.createClient(SYNC_CONFIG.url, SYNC_CONFIG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "dnd-sync-auth" } }); const go = () => loadTown().catch(e => console.warn("Town not updated:", e.message)); go(); setInterval(go, 5 * 60e3); }
