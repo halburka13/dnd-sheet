@@ -47,8 +47,8 @@ https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated 
 - **Settings:** move the mouse and click the gear at the bottom right to set your city and sign in. Without a sign-in it shows the last known buildings.
 - **As a wallpaper on Windows:** the small tray app in `wallpaper/windows/` shows the page behind the desktop icons and pauses it while a maximized or full-screen window is in use. Build it with the .NET 11 SDK: `dotnet publish wallpaper/windows -c Release -o ../EvermoreWallpaper`, then run `EvermoreWallpaper.exe`. Right-click its tray icon for settings, pause, start with Windows and exit. Starting it a second time opens the settings.
 - **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).
-- **Two looks:** the painted 3D fantasy valley is the default (floating islands, giant tree, crystals, aurora). Its cliffs, roads, walls, fields and settlements are traced from the campaign map (coordinates at the top of `wallpaper/real.js`). Add `?style=drawn` for the flat illustrated version, which is also used on devices without WebGL 2.
-- **Code:** `wallpaper/real.js` builds and renders the 3D valley (light is averaged once from many samples, so it costs little while running); `wallpaper/town.js` draws the flat version; `wallpaper/app.js` handles time, weather, sync and motion.
+- **Look:** a flat ink-and-wash drawing in the manner of old engraved town views. Its cliffs, roads, walls, fields and settlements are traced from the campaign map (coordinates at the top of `wallpaper/town.js`).
+- **Code:** `wallpaper/town.js` draws the land and buildings once; `wallpaper/app.js` handles time, weather, sync and motion.
 
 ## Using the soundboard (town app, **Sounds** tab)
 
