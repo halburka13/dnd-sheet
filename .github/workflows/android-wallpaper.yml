@@ -1,0 +1,37 @@
+name: Android wallpaper
+on:
+  push:
+    paths: ["wallpaper/android/**", ".github/workflows/android-wallpaper.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash wallpaper/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: unsigned-app, path: wallpaper/android/out/unsigned.apk }
+      - name: Make a test copy and check the signed app
+        run: |
+          T=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9]* | grep -v rc | sort -V | tail -1)
+          keytool -genkeypair -keystore t.jks -storepass android -alias t -keyalg RSA -dname CN=test 2>/dev/null
+          "$T/apksigner" sign --ks t.jks --ks-pass pass:android --out test.apk wallpaper/android/out/unsigned.apk
+          if [ -f wallpaper/android/EvermoreWallpaper.apk ]; then "$T/apksigner" verify --verbose wallpaper/android/EvermoreWallpaper.apk; fi
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          B="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-34;google_apis;x86_64"
+          "$B/sdkmanager" "emulator" "platform-tools" "$I" < /dev/null | tail -3
+          echo no | "$B/avdmanager" create avd -n t -k "$I" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          export PATH="$PATH:$ANDROID_HOME/platform-tools"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
+      - name: Try the app
+        run: python3 -u wallpaper/android/try.py test.apk wallpaper/android/EvermoreWallpaper.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: shots }

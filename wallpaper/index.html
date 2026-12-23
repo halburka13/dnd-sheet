@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Evermore Living Wallpaper</title>
 <link rel="icon" href="../icon-192.png">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#141a33;font:15px "Segoe UI",system-ui,sans-serif;color:#efe9dc}
-  canvas{display:block;width:100vw;height:100vh}
+  canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
   #gear{position:fixed;right:22px;bottom:64px;width:44px;height:44px;border:0;border-radius:50%;background:#1b1a2bcc;color:#f0d9a0;font-size:22px;cursor:pointer;opacity:0;transition:opacity .3s}
   body.awake #gear,#gear:focus-visible{opacity:1}
   #panel{position:fixed;right:22px;bottom:118px;width:310px;max-height:75vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:12px;background:#1b1a2bf2;box-shadow:0 8px 40px #0008}
@@ -16,10 +16,11 @@
   form{display:grid;gap:8px} label{display:grid;gap:3px}
   input,select,button.b{font:inherit;color:inherit;background:#2c2a42;border:1px solid #5a5678;border-radius:7px;padding:8px;box-sizing:border-box;width:100%}
   button.b{background:#6b4e1f;border-color:#a67c35;cursor:pointer} :focus-visible{outline:2px solid #f0d9a0;outline-offset:2px}
+  body.settings #panel{position:fixed;inset:0;width:auto;max-height:none;border-radius:0;background:#1b1a2be0} body.settings #gear{display:none}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Animated view of the town of Evermore"></canvas>
+<div role="img" aria-label="Animated view of the town of Evermore"><canvas id="sky"></canvas><canvas id="land"></canvas><canvas id="fx"></canvas></div>
 <button id="gear" aria-label="Wallpaper settings">⚙</button>
 <section id="panel" aria-label="Wallpaper settings" hidden>
   <h1 id="tname"></h1><p id="wx"></p>
@@ -34,9 +35,8 @@
   <p id="syncmsg" role="status"></p>
 </section>
 <script src="../config.js"></script>
-<script src="../supabase.js"></script>
-<script src="town.js"></script>
+<script src="town.js?v=5"></script>
 
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
