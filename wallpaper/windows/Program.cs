@@ -146,6 +146,7 @@ sealed class WallpaperWindow : Form
     {
         if (paused == on || web.CoreWebView2 == null) return;
         paused = on; _ = web.CoreWebView2.ExecuteScriptAsync("window.wpPause=" + (on ? "true" : "false"));
+        web.CoreWebView2.MemoryUsageTargetLevel = on ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; // hand memory back while covered
     }
     public void Reload() => web.CoreWebView2?.Reload();
     protected override bool ShowWithoutActivation => true;

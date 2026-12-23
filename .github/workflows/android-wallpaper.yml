@@ -8,7 +8,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    env: { ANDROID_AVD_HOME: /home/runner/avd }
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -25,11 +26,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           B="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-34;google_apis;x86_64"
-          "$B/sdkmanager" "emulator" "platform-tools" "$I" < /dev/null | tail -3
-          echo no | "$B/avdmanager" create avd -n t -k "$I" -d pixel_6
+          "$B/sdkmanager" "emulator" "platform-tools" "$I" < /dev/null > sdk.log 2>&1 || tail -c 2000 sdk.log
+          mkdir -p "$ANDROID_AVD_HOME"; df -h / | tail -1; echo no | "$B/avdmanager" create avd -n t -k "$I" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
           export PATH="$PATH:$ANDROID_HOME/platform-tools"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
+          timeout 200 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat emulator.log; exit 1; }; sleep 15
       - name: Try the app
         run: python3 -u wallpaper/android/try.py test.apk wallpaper/android/EvermoreWallpaper.apk
       - if: always()
