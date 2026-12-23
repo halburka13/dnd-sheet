@@ -35,6 +35,6 @@ adb("shell", "input", "keyevent", "HOME"); time.sleep(1.5); shot("4-back-home")
 adb("shell", "wm", "size", "1440x2304"); time.sleep(12); shot("5-tablet-tall"); adb("shell", "wm", "size", "2304x1440"); time.sleep(12); shot("6-tablet-wide"); adb("shell", "wm", "size", "reset")
 adb("shell", f"kill -10 $(pidof {PKG})", ok=False); time.sleep(3)  # clear unused memory first, so a leak would show
 print("\n".join(l for l in adb("shell", "dumpsys", "meminfo", PKG, ok=False).split("\n") if "TOTAL PSS" in l or "WebViews" in l))
-log = adb("logcat", "-d"); open("shots/log.txt", "w").write(log); bad = [l for l in log.split("\n") if "FATAL EXCEPTION" in l or (PKG in l and "AndroidRuntime" in l)]; print("crashes:", bad)
+log = adb("logcat", "-d"); open("shots/log.txt", "w").write(log); bad = [l for l in log.split("\n") if "FATAL EXCEPTION" in l or (PKG in l and "AndroidRuntime" in l)]; print("crashes:", bad); page = [l for l in log.split("\n") if "CONSOLE" in l and "Uncaught" in l]; print("page errors:", page); bad += page
 if os.path.exists(final): adb("uninstall", PKG); print("signed app:", adb("install", final))
 sys.exit(0 if good and not bad else 1)

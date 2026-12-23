@@ -73,7 +73,7 @@ async function loadTown() {
 let W = 1778, S = 1, scene, S0, L, w0, key = "", tintKey = "", full = true, dirty = true;
 const SKY_H = 400, setSize = (k, w, h) => { if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } };
 function refresh() {
-  w0 = weather(); const d = now(), q = Math.min(devicePixelRatio || 1, 2560 / Math.max(innerWidth, innerHeight)), pw = Math.max(1, Math.round(innerWidth * q)), ph = Math.max(1, Math.round(innerHeight * q));
+  w0 = weather(); const d = now(), q = Math.min(devicePixelRatio || 1, 2560 / Math.max(innerWidth, innerHeight)), pw = Math.max(100, Math.round(innerWidth * q) || 0), ph = Math.max(100, Math.round(innerHeight * q) || 0); // Android can start the page before it has a size
   const k = [pw, ph].join(); if (k !== key) { key = k; tintKey = ""; S = ph / 1000; W = pw / S; setSize(skyC, pw, Math.ceil(SKY_H * S)); skyC.style.height = SKY_H / 10 + "%"; setSize(landC, pw, ph); makeClouds(); }
   full = !!(w0.rain || w0.isSnow || w0.fog);
   S0 = sky(d); L = light(S0.sun.alt);
@@ -122,7 +122,8 @@ function inkCloud(k, tint, edge) {
 let flash = 0, nextFlash = 3, last = 0, lastSky = -1e9, timer = 0, paused = !!window.wpPause, started = false;
 // Drawn at the pace of old hand animation: 8 pictures a second, 12 while something flies past, 20 in rain or snow, and the sky only 3. Nothing runs while paused.
 function tick() {
-  timer = 0; const ms = performance.now(), dt = Math.min(.5, (ms - last) / 1000); last = ms; draw(ms / 1000, dt); if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : dragonAt(ms / 1000) != null || birdsAt(ms / 1000) != null ? 83 : 125);
+  timer = 0; const ms = performance.now(), dt = Math.min(.5, (ms - last) / 1000); last = ms;
+  try { draw(ms / 1000, dt); } finally { if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : dragonAt(ms / 1000) != null || birdsAt(ms / 1000) != null ? 83 : 125); } // one failed picture must not stop the rest
 }
 function setPaused(on) { on = !!on; if (on === paused) return; paused = on; clearTimeout(timer); timer = 0; if (!on && started) { refresh(); if (performance.now() - wxTime > 15 * 60e3) loadWeather(); tick(); } }
 Object.defineProperty(window, "wpPause", { get: () => paused, set: setPaused }); // the Windows and Android apps set this while the wallpaper can't be seen
