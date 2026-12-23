@@ -3,7 +3,7 @@
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // Three layers: the sky (clouds, sun, stars), the land (drawn once, then left alone) and whatever moves in front of it
-const skyC = $("sky"), landC = $("land"), fxC = $("fx"), soft = { willReadFrequently: true }, /* keeps the layers in ordinary memory: about 200 MB less than graphics buffers */ skyG = skyC.getContext("2d", { alpha: false, ...soft }), landG = landC.getContext("2d", soft), fxG = fxC.getContext("2d", soft); let c = skyG;
+const skyC = $("sky"), landC = $("land"), fxC = $("fx"), soft = { willReadFrequently: true }, /* keeps the rarely drawn layers in ordinary memory, which saves graphics buffers; #fx stays on the graphics card, or rain costs four times the processor */ skyG = skyC.getContext("2d", { alpha: false, ...soft }), landG = landC.getContext("2d", soft), fxG = fxC.getContext("2d"); let c = skyG;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("evermore-wp-" + k)) ?? d; } catch { return d; } }, set(k, v) { localStorage.setItem("evermore-wp-" + k, JSON.stringify(v)); } };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, rgb = (a, o = 1) => `rgba(${a.map(Math.round)},${o})`;
 

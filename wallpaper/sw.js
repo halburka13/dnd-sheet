@@ -1,6 +1,6 @@
 // Lets the wallpaper start without internet: newest copy when online, saved copy when not.
-const CACHE = "evermore-wallpaper-v6";
-const SHELL = ["./", "./town.js?v=6", "./app.js?v=6", "../config.js", "../supabase.js"];
+const CACHE = "evermore-wallpaper-v7";
+const SHELL = ["./", "./town.js?v=7", "./app.js?v=7", "../config.js", "../supabase.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
