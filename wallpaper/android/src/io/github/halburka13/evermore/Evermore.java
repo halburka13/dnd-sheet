@@ -74,7 +74,9 @@ public class Evermore extends WallpaperService {
         }
 
         @Override public void onVisibilityChanged(boolean visible) {
-            if (visible && (web == null || seen != settingsUsed)) rebuild(); else pause();
+            if (visible && web == null) { rebuild(); return; }
+            pause();
+            if (visible && seen != settingsUsed) { seen = settingsUsed; web.reload(); } // the old picture stays up until the new one is ready
         }
 
         void close() {

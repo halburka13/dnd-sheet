@@ -21,7 +21,7 @@ public class Settings extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundColor(Color.rgb(27, 26, 43));
         box.setFitsSystemWindows(true); // stay clear of the status bar and the keyboard
-        web = Evermore.page(this, () -> { }, () -> { });
+        web = Evermore.page(this, () -> web.evaluateJavascript("window.wpPause=true", null), () -> { }); // a still picture is enough here
         box.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         Button set = new Button(this);
         set.setText(R.string.set);
