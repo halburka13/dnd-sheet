@@ -50,7 +50,7 @@ https://halburka13.github.io/dnd-sheet/wallpaper/ draws the town as an animated 
 - **Changing the Android app:** raise `versionCode` in the manifest and push. GitHub builds it and tries it on an emulator (Actions → *Android wallpaper*, with pictures). Then download the `unsigned-app` artifact and run `python wallpaper/android/sign.py unsigned.apk wallpaper/android/EvermoreWallpaper.apk ../evermore-android-key`. That key folder is only on the owner's PC: back it up, never commit it. Without it, updates can't install over the old app.
 - **Previews:** add for example `?hour=21&weather=storm&demo=all` to the address (`weather`: clear, cloud, rain, storm, snow, fog).
 - **Look:** a flat ink-and-wash drawing in the manner of old engraved town views. Tall screens get their own viewpoint, looking from the city towards the inn. Its cliffs, roads, walls, fields and settlements are traced from the campaign map (coordinates at the top of `wallpaper/town.js`).
-- **Code:** `wallpaper/town.js` draws the land and buildings once; `wallpaper/app.js` handles time, weather, sync and motion. It uses three layers (sky, land, moving things) so that only what changes is redrawn, about 12 times a second, and nothing while paused. When you change either file, raise the `?v=` number in `wallpaper/index.html` and `wallpaper/sw.js`.
+- **Code:** `wallpaper/town.js` draws the land and buildings once; `wallpaper/app.js` handles time, weather, sync and motion. It uses three layers (sky, land, moving things) so that only what changes is redrawn, about 8 times a second (up to 20 in rain or snow), and nothing while paused. When you change either file, raise the `?v=` number in `wallpaper/index.html` and `wallpaper/sw.js`.
 
 ## Using the soundboard (town app, **Sounds** tab)
 

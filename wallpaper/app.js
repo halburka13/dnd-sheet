@@ -3,7 +3,7 @@
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // Three layers: the sky (clouds, sun, stars), the land (drawn once, then left alone) and whatever moves in front of it
-const skyC = $("sky"), landC = $("land"), fxC = $("fx"), skyG = skyC.getContext("2d", { alpha: false }), landG = landC.getContext("2d"), fxG = fxC.getContext("2d"); let c = skyG;
+const skyC = $("sky"), landC = $("land"), fxC = $("fx"), soft = { willReadFrequently: true }, /* keeps the layers in ordinary memory: about 200 MB less than graphics buffers */ skyG = skyC.getContext("2d", { alpha: false, ...soft }), landG = landC.getContext("2d", soft), fxG = fxC.getContext("2d", soft); let c = skyG;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("evermore-wp-" + k)) ?? d; } catch { return d; } }, set(k, v) { localStorage.setItem("evermore-wp-" + k, JSON.stringify(v)); } };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, rgb = (a, o = 1) => `rgba(${a.map(Math.round)},${o})`;
 
@@ -71,18 +71,26 @@ async function loadTown() {
 
 /* ---------- Picture ---------- */
 let W = 1778, S = 1, scene, S0, L, w0, key = "", tintKey = "", full = true, dirty = true;
-const SKY_H = 400, FX_TOP = 330, setSize = (k, w, h) => { if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } };
+const SKY_H = 400, setSize = (k, w, h) => { if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } };
 function refresh() {
   w0 = weather(); const d = now(), q = Math.min(devicePixelRatio || 1, 2560 / Math.max(innerWidth, innerHeight)), pw = Math.max(1, Math.round(innerWidth * q)), ph = Math.max(1, Math.round(innerHeight * q));
   const k = [pw, ph].join(); if (k !== key) { key = k; tintKey = ""; S = ph / 1000; W = pw / S; setSize(skyC, pw, Math.ceil(SKY_H * S)); skyC.style.height = SKY_H / 10 + "%"; setSize(landC, pw, ph); makeClouds(); }
-  full = !!(w0.rain || w0.isSnow || w0.fog); setSize(fxC, pw, full ? ph : ph - Math.floor(FX_TOP * S)); fxC.style.top = full ? 0 : FX_TOP / 10 + "%"; fxC.style.height = full ? "100%" : 100 - FX_TOP / 10 + "%";
+  full = !!(w0.rain || w0.isSnow || w0.fog);
   S0 = sky(d); L = light(S0.sun.alt);
   const grey = clamp(w0.cloud / 100 * .55 + w0.rain * .3), bright = clamp((S0.sun.alt + 10) / 22);
   const dull = (a, f) => { const m = a[0] * .3 + a[1] * .5 + a[2] * .2; return a.map((v, i) => mix(v, (m * .82 + [0, 3, 9][i]) * (1 - w0.rain * .22), f)); };
   L = [dull(L[0], grey), dull(L[1], grey), dull(L[2], grey * .8)]; L.bright = bright; dirty = true;
   const h = d.getHours() + d.getMinutes() / 60, tk = JSON.stringify([L.flat().map(v => Math.round(v / 4)), Math.floor(h * 4), town, w0.ground, d.getMonth()]);
   if (tk !== tintKey) { tintKey = tk; paintLand(h, { snow: w0.ground, month: d.getMonth() }); }
+  fitFront(pw, ph);
   $("tname").textContent = town.name; $("wx").textContent = `${place?.name || "Location not set"}: ${w0.name}${w0.temp == null ? "" : `, ${Math.round(w0.temp)} °C`}`;
+}
+// The front layer only covers the part where something moves. Rain, snow and fog need the whole screen, but not its full sharpness
+let box = [0, 0, 1, 1], FS = 1;
+function fitFront(pw, ph) {
+  let b = [0, 0, W, 1000]; FS = full ? S * Math.min(1, Math.max(.6, 700 / Math.min(pw, ph))) : S;
+  if (!full) { const w = scene.water, blow = 14 + (w0.wind || 5) * 1.1, P = [[w.x - w.rx * 1.2, w.y - w.ry * 1.2], [w.x + w.rx * 1.2, w.y + w.ry * 1.2]]; for (const q of scene.smokes) P.push([q.x - 6, q.y - 32], [q.x + blow, q.y + 4]); for (const l of scene.flicker) P.push([l.x - 2, l.y - 2], [l.x + l.w + 2, l.y + l.h + 2]); const X = P.map(q => q[0]), Y = P.map(q => q[1]); b = [Math.max(0, Math.min(...X)), Math.max(0, Math.min(...Y)), Math.min(W, Math.max(...X)), Math.min(1000, Math.max(...Y))].map((v, i) => (i < 2 ? Math.floor(v * S) : Math.ceil(v * S)) / S); } // whole pixels, so it stays sharp
+  box = b; setSize(fxC, Math.max(1, Math.round((b[2] - b[0]) * FS)), Math.max(1, Math.round((b[3] - b[1]) * FS))); Object.assign(fxC.style, { left: b[0] / W * 100 + "%", top: b[1] / 10 + "%", width: (b[2] - b[0]) / W * 100 + "%", height: (b[3] - b[1]) / 10 + "%" });
 }
 // Draws the land in daylight colours on a spare canvas, tints it for the hour, adds the lamplight, and lets the spare one go
 function paintLand(h, env) {
@@ -112,16 +120,16 @@ function inkCloud(k, tint, edge) {
   g.save(); g.clip(); g.lineWidth = 1; for (const q of k.curls) { g.beginPath(); g.arc(q[0], q[1], q[2], Math.PI * 1.05, Math.PI * 1.9); g.stroke(); } g.globalAlpha = .5; g.lineWidth = .8; for (let y = 0; y < 4; y++) { g.beginPath(); g.moveTo(k.w * (.3 + y * .04), k.h - 1 - y * 3.4); g.lineTo(k.w * (.9 - y * .07), k.h - 1 - y * 3.4); g.stroke(); } g.restore();
 }
 let flash = 0, nextFlash = 3, last = 0, lastSky = -1e9, timer = 0, paused = !!window.wpPause, started = false;
-// Drawn at the pace of old hand animation: 12 pictures a second, 20 in rain or snow, and the sky only 3. Nothing runs while paused.
+// Drawn at the pace of old hand animation: 8 pictures a second, 12 while something flies past, 20 in rain or snow, and the sky only 3. Nothing runs while paused.
 function tick() {
-  timer = 0; const ms = performance.now(), dt = Math.min(.5, (ms - last) / 1000); last = ms; draw(ms / 1000, dt); if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : 83);
+  timer = 0; const ms = performance.now(), dt = Math.min(.5, (ms - last) / 1000); last = ms; draw(ms / 1000, dt); if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : dragonAt(ms / 1000) != null || birdsAt(ms / 1000) != null ? 83 : 125);
 }
 function setPaused(on) { on = !!on; if (on === paused) return; paused = on; clearTimeout(timer); timer = 0; if (!on && started) { refresh(); if (performance.now() - wxTime > 15 * 60e3) loadWeather(); tick(); } }
 Object.defineProperty(window, "wpPause", { get: () => paused, set: setPaused }); // the Windows and Android apps set this while the wallpaper can't be seen
 function draw(t, dt) {
   const flying = dragonAt(t) != null || birdsAt(t) != null, sinceSky = t - lastSky;
   if (dirty || flying || sinceSky > .33 || sinceSky < 0) { lastSky = t; dirty = false; c = skyG; c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; drawSky(t, Math.min(1, Math.max(0, sinceSky))); }
-  c = fxG; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxC.width, fxC.height); c.setTransform(S, 0, 0, S, 0, full ? 0 : -Math.floor(FX_TOP * S)); drawFront(t); drawWeather(t, dt);
+  c = fxG; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxC.width, fxC.height); c.setTransform(FS, 0, 0, FS, -box[0] * FS, -box[1] * FS); drawFront(t); drawWeather(t, dt);
 }
 function drawSky(t, dt) {
   const night = 1 - L.bright, clear = 1 - clamp(w0.cloud / 110), wind = w0.wind || 5;
