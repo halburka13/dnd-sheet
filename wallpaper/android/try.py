@@ -22,7 +22,11 @@ def cpu(label):
 adb("root", ok=False); time.sleep(3); adb("wait-for-device")
 print(adb("install", "-r", apk)); adb("logcat", "-c", ok=False)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.Settings"); time.sleep(15); shot("1-settings")
-good = tap("set as wallpaper"); time.sleep(20); shot("2-preview")
+good = tap("set as wallpaper", 6)
+for _ in range(3):  # a freshly started emulator can restart Google Play services, which closes every app that uses it
+    if good: break
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.Settings"); time.sleep(8); good = tap("set as wallpaper", 6)
+time.sleep(20); shot("2-preview")
 good &= tap("set wallpaper|set|apply"); time.sleep(2); tap("home and lock screens?|home screen( and lock screen)?", 5); time.sleep(4)
 adb("shell", "input", "keyevent", "HOME"); time.sleep(20); shot("3-home")
 info = adb("shell", "dumpsys", "wallpaper"); good &= f"{PKG}/.Evermore" in info or f"{PKG}/{PKG}.Evermore" in info; print("wallpaper is set:", good)
