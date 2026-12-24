@@ -170,12 +170,12 @@ function drawWeather(t, dt) {
   if (w0.storm) { if (t > nextFlash) { flash = .42; nextFlash = t + 14 + Math.random() * 40; } if (flash > .01) { c.fillStyle = `rgba(215,222,255,${flash})`; c.fillRect(0, 0, W, 1000); flash *= Math.pow(.02, dt); } }
 }
 const birdsAt = t => { const u = t % 95 / 40; return u > 1 || L.bright <= .6 || w0.rain || w0.isSnow ? null : u; };
-function birds(t) { const u = birdsAt(t); if (u == null) return; c.strokeStyle = rgb(L[0].map(v => v * .4), .7); c.lineWidth = 2; for (let i = 0; i < 7; i++) { const x = W * (1.1 - u * 1.25) + Math.abs(i - 3) * 22, y = scene.horizon - 48 + (i - 3) * 13 + 20 * Math.sin(u * 7), f = 6 * Math.sin(t * 7 + i); c.beginPath(); c.moveTo(x - 9, y - f); c.quadraticCurveTo(x - 3, y - 3, x, y); c.quadraticCurveTo(x + 3, y - 3, x + 9, y - f); c.stroke(); } }
+function birds(t) { const u = birdsAt(t); if (u == null) return; c.strokeStyle = rgb(L[0].map(v => v * .4), .7); c.lineWidth = 1.4; for (let i = 0; i < 7; i++) { const x = W * (1.1 - u * 1.25) + Math.abs(i - 3) * 13, y = scene.horizon - 48 + (i - 3) * 8 + 20 * Math.sin(u * 7), f = 3.4 * Math.sin(t * 7 + i); c.beginPath(); c.moveTo(x - 5.4, y - f); c.quadraticCurveTo(x - 1.8, y - 1.8, x, y); c.quadraticCurveTo(x + 1.8, y - 1.8, x + 5.4, y - f); c.stroke(); } }
 const dragonAt = t => { const u = Q.has("dragon") ? (t % 30) / 30 : (t % 600 - 240) / 34; return u < 0 || u > 1 ? null : u; };
 function dragon(t) { // crosses the sky about once every ten minutes
   const u = dragonAt(t); if (u == null) return;
-  const x = -120 + u * (W + 240), y = scene.horizon - 100 + 50 * Math.sin(u * 6), f = Math.sin(t * 3.2); c.save(); c.translate(x, y); c.rotate(Math.cos(u * 6) * .14); c.fillStyle = rgb(L[0].map(v => v * .3)); c.beginPath();
-  c.moveTo(62, -12); c.lineTo(44, -17); c.quadraticCurveTo(28, -6, 12, -8); c.quadraticCurveTo(-22, -10, -78, 8); c.lineTo(-92, 2); c.lineTo(-88, 16); c.lineTo(-74, 13); c.quadraticCurveTo(-16, 12, 14, 6); c.quadraticCurveTo(34, 4, 46, -8); c.closePath(); c.fill();
+  const x = -120 + u * (W + 240), y = scene.horizon - 100 + 50 * Math.sin(u * 6), f = Math.sin(t * 3.2); c.save(); c.translate(x, y); c.rotate(Math.cos(u * 6) * .14); c.scale(.36, .36); c.fillStyle = rgb(L[0].map(v => v * .3)); c.beginPath();
+  c.moveTo(66, -11); c.lineTo(50, -19); c.lineTo(36, -29); c.lineTo(42, -16); c.quadraticCurveTo(28, -6, 12, -8); c.quadraticCurveTo(-22, -10, -78, 8); c.lineTo(-92, 2); c.lineTo(-88, 16); c.lineTo(-74, 13); c.quadraticCurveTo(-16, 12, 14, 6); c.quadraticCurveTo(34, 4, 46, -8); c.closePath(); c.fill();
   for (const [o, k] of [[6, 1], [-4, .8]]) { c.beginPath(); c.moveTo(o + 12, -4); c.lineTo(o + 2, -58 * f * k - 10); c.lineTo(o - 46, -44 * f * k); c.quadraticCurveTo(o - 34, -18 * f, o - 27, -20 * f * k); c.quadraticCurveTo(o - 20, -6 * f, o - 14, 2); c.closePath(); c.fill(); } c.restore();
 }
 

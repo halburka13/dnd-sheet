@@ -122,7 +122,8 @@ function buildScene(g, W, town, env) {
   // Ground inside the city, the keep hill, and the lake
   shape(MAP.city.map(p => flat(...p)), C.pave, 1.2); for (let i = 0; i < 700; i++) { const [x, y] = M(10 + r() * 390, 290 + r() * 310); if (polyD(MAP.city, x, y) > -4) continue; const p = P(x, y); pen(.7, .4); g.beginPath(); g.arc(p[0], p[1], 2.2, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
   // The castle courtyard: paved, open, and entered through its gate
-  { const yard = MAP.keep.map(p => P(...p)), gate = tall ? M(59, 485) : [134, 538], mid = M(140, 474); shape(yard, snow ? "#e4dfd2" : "#ddcfae", 1); for (let i = 0; i < 330; i++) { const [x, y] = M(50 + r() * 175, 408 + r() * 135); if (polyD(MAP.keep, x, y) > -5) continue; const p = P(x, y); line(.7, .32, p[0] - 2.6, p[1], p[0] + 2.6, p[1]); } const way = [0, .2, .4, .6, .8, 1].map(t => P(lerp(gate[0], mid[0], t), lerp(gate[1], mid[1], t))); for (const [w, c] of [[13, "rgba(43,32,25,.35)"], [11.4, C.dirt]]) { g.strokeStyle = c; g.lineWidth = w * fit; trace(way); g.stroke(); } }
+  const spire = tall ? M(142, 442) : [164, 462]; // where the wizard tower stands
+  { const yard = MAP.keep.map(p => P(...p)), gate = tall ? M(59, 485) : [134, 538], mid = (town.projects || []).some(p => kindOf(p.name) === "tower") ? spire : M(134, 480); shape(yard, snow ? "#e4dfd2" : "#ddcfae", 1); for (let i = 0; i < 330; i++) { const [x, y] = M(50 + r() * 175, 408 + r() * 135); if (polyD(MAP.keep, x, y) > -5) continue; const p = P(x, y); line(.7, .32, p[0] - 2.6, p[1], p[0] + 2.6, p[1]); } const way = [0, .2, .4, .6, .8, 1].map(t => P(lerp(gate[0], mid[0], t), lerp(gate[1], mid[1], t))); for (const [w, c] of [[13, "rgba(43,32,25,.35)"], [11.4, C.dirt]]) { g.strokeStyle = c; g.lineWidth = w * fit; trace(way); g.stroke(); } }
   const [lx, ly] = flat(MAP.lake[0], MAP.lake[1]), lk = S(MAP.lake[1]), water = { x: lx, y: ly, rx: MAP.lake[2] * lk, ry: MAP.lake[3] * .86 }, lake = new Path2D();
   for (let i = 0; i <= 60; i++) { const a = i / 60 * 2 * Math.PI, k = 1 + .07 * Math.sin(a * 3 + 1) + .04 * Math.sin(a * 5); lake.lineTo(water.x + Math.cos(a) * water.rx * k, water.y + Math.sin(a) * water.ry * k); }
   lake.closePath(); g.fillStyle = snow ? "#a9bfc0" : "#93b0ab"; g.fill(lake); pen(1.7); g.stroke(lake); g.save(); g.clip(lake); for (let i = 0; i < 46; i++) { const x = lx + (r() - .5) * water.rx * 2, y = ly + (r() - .5) * water.ry * 2, w = 6 + r() * 16; line(.8, .5, x, y, x + w * .25, y - 1.3, x + w * .5, y, x + w * .75, y - 1.3, x + w, y); } g.restore();
@@ -194,19 +195,19 @@ function buildScene(g, W, town, env) {
     for (const q of gates) { place(q[0], q[1] + 2, () => { for (const s of [-1, 1]) at(s * 8, 0, 1, () => round(4.6, h + 9, { cap, tile: ROOF[1], win: [[-1.1, h * .6]] })); shape([[-5, 0], [5, 0], [5, -h - 3], [-5, -h - 3]], STONE, 1.2); teeth([-5, 0], [5, 0], h + 3, 3, STONE); doorAt(0, 0, 7, h * .62); lamp(0, -h * .85); }); spots.push([q[0], q[1], 17]); }
   };
   curtain(MAP.city, 13, 4.6, [M(209, 358), ...(tall ? [M(18, 495)] : [])], 9); curtain(MAP.keep, 10, 3.6, [tall ? M(59, 485) : [134, 538]]);
-  const inCity = [[150, 424], [262, 545], [60, 350], [300, 452], [205, 580], [72, 545], [258, 478], [170, 340]].map(q => M(...q)), estates = [[430, 384], [560, 300], [330, 262]].map(q => M(...q)), fort = { k: "keep", st: "Done", x: M(138, 480)[0], y: M(138, 480)[1] }, list = []; let wall = null, high1 = false;
+  const inCity = [[150, 424], [262, 545], [60, 350], [300, 452], [205, 580], [72, 545], [258, 478], [170, 340]].map(q => M(...q)), estates = [[430, 384], [560, 300], [330, 262]].map(q => M(...q)), site = tall ? M(126, 502) : [102, 484], fort = { k: "keep", st: "Done", x: site[0], y: site[1] }, list = []; let wall = null, high1 = false;
   for (const p of town.projects || []) {
     const kind = kindOf(p.name), st = ["Planned", "Building", "Done"].includes(p.status) ? p.status : "Planned";
     if (kind === "wall" && !wall) wall = st; else if (kind === "keep" && !fort.set && /fort|keep|castle/i.test(p.name)) { fort.st = st; fort.set = true; }
-    else if (kind === "tower" && !high1) { high1 = true; list.push({ k: kind, st, x: fort.x, y: fort.y, main: 1 }); }
+    else if (kind === "tower" && !high1) { high1 = true; list.push({ k: kind, st, x: spire[0], y: spire[1], main: 1 }); }
     else { const k = kind === "wall" || kind === "keep" ? "hall" : kind, q = /farm|mill/.test(k) ? estates : inCity, s = q.shift(); if (s) list.push({ k, st, x: s[0], y: s[1] }); }
   }
-  // The wizard tower takes the old castle's place; a castle is only drawn when there is no tower, or as a project of its own beside it
-  if (!high1 || fort.set) { if (high1) [fort.x, fort.y] = M(96, 466); list.push(fort); }
-  for (const p of list) { place(p.x, p.y, () => project(p.k, p.st), p.main ? 1.12 : p.k === "keep" ? .72 : 1.05); spots.push([p.x, p.y, p.main || p.k === "keep" ? 26 : 15]); }
+  // The palace and the wizard tower stand side by side in the courtyard; without a tower the palace has the middle
+  if (!high1) [fort.x, fort.y] = M(134, 480); list.push(fort);
+  for (const p of list) { place(p.x, p.y, () => project(p.k, p.st), p.main ? 1.12 : p.k === "keep" ? .84 : 1.05); spots.push([p.x, p.y, p.main || p.k === "keep" ? 26 : 15]); }
   // Around the courtyard: barracks and stable against the wall, a well, and room to drill
-  place(...M(186, 446), () => { const q = block(11, 25, 10, 8, -1, STONE, ROOF[3], { stone: true }); for (const u of [.2, .5, .8]) q.wn(u, .4); }, .9); place(...M(188, 498), () => { const q = block(11, 22, 8, 8, -1, "#a07a55", "#8a7157", { posts: [.2, .4, .6, .8] }); doorAt(-9, -2, 5, 6); }, .85);
-  place(...M(172, 512), () => { shape([[-4.5, 0], [4.5, 0], [4.5, -4], [-4.5, -4]], STONE, 1.1); for (const a of [-4, 4]) line(1.2, 1, a, -4, a, -12); shape([[-6.5, -11.5], [0, -16], [6.5, -11.5]], snow ? WHITE : ROOF[3], 1); }); for (const [x, y] of [[84, 446], [76, 498], [92, 520]]) place(...M(x, y), () => oak(16, pick(LEAF)));
+  place(...(tall ? M(186, 446) : [82, 516]), () => { const q = block(11, 25, 10, 8, -1, STONE, ROOF[3], { stone: true }); for (const u of [.2, .5, .8]) q.wn(u, .4); }, .9); place(...M(188, 498), () => { const q = block(11, 22, 8, 8, -1, "#a07a55", "#8a7157", { posts: [.2, .4, .6, .8] }); doorAt(-9, -2, 5, 6); }, .85);
+  place(...M(172, 512), () => { shape([[-4.5, 0], [4.5, 0], [4.5, -4], [-4.5, -4]], STONE, 1.1); for (const a of [-4, 4]) line(1.2, 1, a, -4, a, -12); shape([[-6.5, -11.5], [0, -16], [6.5, -11.5]], snow ? WHITE : ROOF[3], 1); }); for (const [x, y] of (tall ? [[84, 446], [92, 520]] : [[76, 440], [196, 440], [116, 522]])) place(...M(x, y), () => oak(16, pick(LEAF)));
   // The great round hall by the lake, and the market cross
   place(...M(300, 416), () => { round(17, 17, { crown: 3, cap: 13, tile: ROOF[2], win: [[-11, 7], [-4, 6], [3, 6]] }); at(0, -33, 1, () => round(5, 6, { crown: 2, cap: 8, tile: ROOF[2], win: [[-1, 2]] })); doorAt(-1, 5, 5, 8); }); spots.push([...M(300, 414), 25]);
   place(...M(148, 397), () => { shape([[-6, 1], [6, 1], [4, -2], [-4, -2]], STONE, 1); line(1.8, 1, 0, -2, 0, -15); line(1.5, 1, -3, -12, 3, -12); }); spots.push([...M(148, 397), 6]);
