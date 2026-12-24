@@ -67,9 +67,6 @@ function buildScene(g, W, town, env) {
     trace(dark, true); g.fillStyle = "rgba(74,66,70,.2)"; g.fill(); g.restore(); hatch(dark, 4.2, .42, -.55); line(1, .8, ...mid.flat());
     for (let i = 1; i < 6; i++) { const a = l[i + 2], k = h * (.1 + r() * .1); line(.8, .55, a[0] + w * .03, a[1] + 2, a[0] + w * .06 + k * .25, a[1] + k); } pen(1.7); trace(body); g.stroke();
   };
-  // Low hills far off, under the sky
-  for (const [k, c, f] of [[20, snow ? "#d3cfc4" : "#b9b596", 210], [11, C.high, 330]]) { const q = [[0, G0 + 20]]; for (let x = 0; x <= W + 12; x += 12) q.push([x, G0 - k * (.55 + .3 * Math.sin(x / f + k) + .2 * Math.sin(x / f * 2.7))]); q.push([W + 12, G0 + 20]); shape(q, c, 1); }
-
   // The land itself, with tufts of grass and long contour strokes
   const gr = g.createLinearGradient(0, G0 - 8, 0, 1000);
   { gr.addColorStop(0, C.high); gr.addColorStop(.35, C.land); gr.addColorStop(1, C.land2); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 1000); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 3 * Math.sin(x / 130 + 1) + 1.5 * Math.sin(x / 47)); g.lineTo(W + 12, 1000); g.fill(); pen(1.3); g.beginPath(); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 3 * Math.sin(x / 130 + 1) + 1.5 * Math.sin(x / 47)); g.stroke(); }
@@ -86,32 +83,34 @@ function buildScene(g, W, town, env) {
   /* ---------- The country around, from the area map: ground, water and roads ---------- */
   // Wide screens look north: the mountains and Evermore Swamp lie west, Griffon's Peak east. Tall screens look at Griffon's Peak
   const X = f => f * W, curve = (Q, n = 14) => { const o = []; for (let i = 0; i < Q.length - 1; i++) { const a = Q[Math.max(0, i - 1)], b = Q[i], c = Q[i + 1], d = Q[Math.min(Q.length - 1, i + 2)]; for (let j = 0; j < n; j++) { const t = j / n; o.push([0, 1, 2].map(k => k === 2 ? lerp(b[2], c[2], t) : .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3))); } } o.push(Q[Q.length - 1]); return o; };
-  const ribbons = (list, c, edge, pass) => { g.strokeStyle = pass ? c : INK; for (const o of list) for (let i = 1; i < o.length; i++) { g.lineWidth = o[i][2] + (pass ? 0 : edge); g.beginPath(); g.moveTo(o[i - 1][0], o[i - 1][1]); g.lineTo(o[i][0], o[i][1]); g.stroke(); } };
+  // Roads and rivers run on to the skyline and go over it, so nothing may be drawn above it
+  const under = () => { g.save(); g.beginPath(); g.moveTo(0, 1000); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 3 * Math.sin(x / 130 + 1) + 1.5 * Math.sin(x / 47)); g.lineTo(W + 12, 1000); g.clip(); };
+  const ribbons = (list, c, edge, pass) => { g.strokeStyle = pass ? c : INK; for (const o of list) for (let i = 1; i < o.length; i++) { g.lineWidth = o[i][2] + (pass ? 0 : edge * Math.min(1, .15 + o[i][2] / 4)); g.beginPath(); g.moveTo(o[i - 1][0], o[i - 1][1]); g.lineTo(o[i][0], o[i][1]); g.stroke(); } };
   const soil = (x, y, rx, ry, c, n = 26) => { for (const [q, a] of [[1.22, .35], [1, .55], [.76, .8]]) { g.beginPath(); for (let i = 0; i <= n; i++) { const t = i % n / n * 6.2832, k = q * (1 + .1 * Math.sin(t * 5 + x) + .07 * Math.sin(t * 9 + y)); g.lineTo(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k); } g.globalAlpha = a; g.fillStyle = c; g.fill(); } g.globalAlpha = 1; };
   const roads = MAP.roads.map(q => curve(q.p.map(p => [...p, q.w])).filter(q => q[1] > (tall ? -90 : -186)).map(q => [...P(q[0], q[1]), q[2] * S(q[1]) * .8])), north = roads[0][0], bridges = [];
   {
     const near = r, rivers = [], pools = [], pool = (x, y, rx, ry) => { const q = new Path2D(); for (let i = 0; i <= 30; i++) { const t = i % 30 / 30 * 6.2832, k = 1 + .09 * Math.sin(t * 3 + x) + .05 * Math.sin(t * 7); q.lineTo(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k); } q.closePath(); pools.push(q); }, river = (...Q) => rivers.push(curve(Q)), road = (...Q) => roads.push(curve(Q)); r = rng(31); nib = .72;
     if (tall) {
-      river([X(-.03), G0 + 58, 9], [X(.07), G0 + 50, 8], [X(.13), G0 + 40, 6], [X(.22), G0 + 37, 4], [X(.28), G0 + 33, 2]); pool(X(.285), G0 + 33, 7, 2);
-      road([X(-.04), G0 + 122, 7], [X(.12), G0 + 108, 6.6], [X(.25), G0 + 86, 5.8], [X(.34), G0 + 70, 5.2], [X(.39), G0 + 56, 4.5], [X(.4), G0 + 40, 3.4], [X(.33), G0 + 24, 2.4], [X(.36), G0 + 8, 1.4]); road([X(.39), G0 + 56, 4.4], [X(.5), G0 + 45, 3.8], [X(.6), G0 + 30, 2.6], [X(.72), G0 + 12, 1.4]);
+      river([X(-.03), G0 + 58, 9], [X(.07), G0 + 50, 8], [X(.13), G0 + 40, 6], [X(.22), G0 + 35, 4.4], [X(.27), G0 + 26, 3], [X(.215), G0 + 15, 1.8], [X(.25), G0 + 6, 1], [X(.235), G0 - 6, .4]);
+      road([X(-.04), G0 + 122, 7], [X(.12), G0 + 108, 6.6], [X(.25), G0 + 86, 5.8], [X(.34), G0 + 70, 5.2], [X(.39), G0 + 56, 4.5], [X(.4), G0 + 40, 3.4], [X(.33), G0 + 24, 2.4], [X(.365), G0 + 11, 1.4], [X(.345), G0 + 3, .8], [X(.355), G0 - 6, .4]); road([X(.39), G0 + 56, 4.4], [X(.5), G0 + 45, 3.8], [X(.6), G0 + 30, 2.6], [X(.72), G0 + 12, 1.4]);
     } else {
       const c = Math.min(1.15, W / 1778), [rx, ry] = north, fork = P(215, -60);
       for (const [x, y, w, h] of [[.13, 12, 210, 88], [.035, 16, 280, 150], [.18, 20, 170, 58], [.085, 30, 270, 168], [-.005, 40, 300, 196], [.142, 38, 200, 84], [.05, 56, 230, 98]]) mountain(X(x), G0 + y, w * c, h, "#bda384");
       soil(X(.13), G0 + 62, X(.15), 22, C.high); soil(X(.15), G0 + 68, X(.125), 24, snow ? "#c3c4b4" : "#86825a"); pool(X(.203), G0 + 69, X(.034), 8); pool(X(.1), G0 + 80, X(.02), 5);
-      river([X(.21), G0 + 66, 8], [X(.236), G0 + 52, 6.4], [X(.258), G0 + 38, 4.8], [X(.25), G0 + 22, 3.2], [X(.268), G0 + 5, 1.4]);
-      river([X(.215), G0 + 70, 10], [X(.255), G0 + 74, 11], [X(.29), G0 + 66, 10], [rx - 46, G0 + 43, 8.5], [rx + 6, G0 + 33, 7.4], [rx + 90, G0 + 34, 6.4], [rx + 170, G0 + 27, 4.6], [rx + 215, G0 + 27, 3]); pool(rx + 220, G0 + 27, 10, 2.8);
+      river([X(.21), G0 + 66, 8], [X(.236), G0 + 52, 6.4], [X(.258), G0 + 38, 4.8], [X(.25), G0 + 21, 3], [X(.264), G0 + 10, 1.7], [X(.255), G0 + 3, .9], [X(.26), G0 - 6, .4]);
+      river([X(.215), G0 + 70, 10], [X(.255), G0 + 74, 11], [X(.29), G0 + 66, 10], [rx - 46, G0 + 43, 8.5], [rx + 6, G0 + 33, 7.4], [rx + 90, G0 + 34, 6.4], [rx + 170, G0 + 28, 5], [X(.5), G0 + 25, 3.8], [X(.545), G0 + 18, 2.6], [X(.525), G0 + 10, 1.6], [X(.545), G0 + 3, .9], [X(.538), G0 - 6, .4]);
       pool(X(.41), G0 + 9, X(.012), 2.6);
       // North over the river; a branch along the river's far side to the swamp tower; and the road east past Griffon's Peak
-      road([rx, ry, north[2]], [rx - 4, G0 + 47, 5], [rx, G0 + 33, 4.4], [rx + 10, G0 + 21, 3], [rx + 7, G0 + 10, 2], [rx + 14, G0 + 2, 1.2]); bridges.push([rx - 1, G0 + 33, 5, 7]);
+      road([rx, ry, north[2]], [rx - 4, G0 + 47, 5], [rx, G0 + 33, 4.4], [rx + 10, G0 + 21, 3], [rx + 7, G0 + 11, 1.8], [rx + 14, G0 + 3, .9], [rx + 10, G0 - 6, .4]); bridges.push([rx - 1, G0 + 33, 5, 7]);
       road([rx + 10, G0 + 21, 2.8], [X(.29), G0 + 22, 2.6], [X(.254), G0 + 28, 2.6], [X(.196), G0 + 41, 2.6]); bridges.push([X(.2535), G0 + 28, 8, 3.4, 1]);
-      road([...fork, 6], [X(.41), G0 + 106, 6.2], [X(.5), G0 + 98, 6], [X(.575), G0 + 84, 5.6], [X(.63), G0 + 67, 5], [X(.68), G0 + 52, 4.2], [X(.7), G0 + 38, 3.4], [X(.69), G0 + 24, 2.6], [X(.63), G0 + 12, 1.8], [X(.62), G0 + 3, 1.2]); road([X(.68), G0 + 52, 4.2], [X(.74), G0 + 44, 3.6], [X(.8), G0 + 30, 2.6], [X(.86), G0 + 10, 1.4]);
+      road([...fork, 6], [X(.41), G0 + 106, 6.2], [X(.5), G0 + 98, 6], [X(.575), G0 + 84, 5.6], [X(.63), G0 + 67, 5], [X(.68), G0 + 52, 4.2], [X(.7), G0 + 38, 3.4], [X(.69), G0 + 24, 2.6], [X(.635), G0 + 13, 1.7], [X(.645), G0 + 4, .9], [X(.638), G0 - 6, .4]); road([X(.68), G0 + 52, 4.2], [X(.74), G0 + 44, 3.6], [X(.8), G0 + 30, 2.6], [X(.86), G0 + 10, 1.4]);
     }
-    const WATER = snow ? "#a9bfc0" : "#93b0ab"; for (const pass of [0, 1]) { ribbons(rivers, WATER, 1.8, pass); for (const q of pools) if (pass) { g.fillStyle = WATER; g.fill(q); } else { g.strokeStyle = INK; g.lineWidth = 1.8; g.stroke(q); } }
+    under(); const WATER = snow ? "#a9bfc0" : "#93b0ab"; for (const pass of [0, 1]) { ribbons(rivers, WATER, 1.8, pass); for (const q of pools) if (pass) { g.fillStyle = WATER; g.fill(q); } else { g.strokeStyle = INK; g.lineWidth = 1.8; g.stroke(q); } }
     for (const o of rivers) for (let i = 3; i < o.length; i += 4) if (o[i][2] > 3.6) { const [x, y, w] = o[i], e = (r() - .5) * w * .5; line(.7, .45, x - w * .7, y + e, x - w * .2, y + e - 1, x + w * .4, y + e); }
-    r = near; nib = 1;
+    g.restore(); r = near; nib = 1;
   }
   // Every road is inked first and filled after, so all the junctions are open
-  for (const pass of [0, 1]) ribbons(roads, C.dirt, 2, pass);
+  under(); for (const pass of [0, 1]) ribbons(roads, C.dirt, 2, pass); g.restore();
   for (const o of roads) for (let i = 4; i < o.length; i += 6) if (o[i][2] > 3.5) { const x = o[i][0] + (r() - .5) * 3, y = o[i][1] + (r() - .5) * 2; line(.8, .32, x, y, x + 5, y - .6); }
   for (const [x, y, w, h, flatways] of bridges) { shape([[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]], WOOD[2], .9); if (flatways) { for (let i = -2; i < 3; i++) line(.6, .6, x + i * w * .35, y - h, x + i * w * .35, y + h); for (const e of [-1, 1]) line(1.2, 1, x - w, y + e * h, x - w, y + e * h - 2.5, x + w, y + e * h - 2.5, x + w, y + e * h); } else { for (let i = -2; i < 3; i++) line(.6, .6, x - w, y + i * h * .35, x + w, y + i * h * .35); for (const e of [-1, 1]) line(1.3, 1, x + e * w, y + h, x + e * w, y + h - 4, x + e * w, y - h - 3, x + e * w, y - h); } }
 
@@ -271,13 +270,13 @@ function buildScene(g, W, town, env) {
       for (const e of [-.4, -.3, -.2, -.08, .16, .26, .36]) { let a = x + e * w * .16, b = y - h * (.84 - Math.abs(e) * .5), k = .7; for (let i = 0; i < 6; i++) { const u = a + e * w * .13 + (r() - .5) * w * .035, v = b + h * .115; line(1, k, a, b, u, v); line(.8, k * .7, u, v, u - Math.sign(e) * w * .025, v + h * .05); a = u; b = v; k -= .06; } } // ridges running down from the summit
       mountain(x - w * .17, y + 5, w * .36, h * .27, "#a88e6f"); mountain(x + w * .2, y + 6, w * .3, h * .2, "#a88e6f"); soil(x, y + 8, w * .6, 7, bare); for (let i = 0; i < 90; i++) { const a = x + (r() - .5) * w * 1.25, b = y + 1 + r() * 16, s = 1.2 + r() * 3.6; shape([[a - s, b], [a - s * .4, b - s], [a + s * .6, b - s * .8], [a + s, b]], "#b39c80", .8); } };
     if (tall) {
-      wood(X(.09), G0 + 14, X(.12), 6, 26, .3); village(X(.47), G0 + 16, .3, 5);
+      wood(X(.08), G0 + 14, X(.09), 6, 22, .3); village(X(.47), G0 + 16, .3, 5);
       peak(X(.76), G0 + 62, 330 * fit ** .3, 225); village(X(.2), G0 + 62, .46, 6); wood(X(.27), G0 + 70, X(.05), 6, 9, .42); wood(X(.5), G0 + 66, X(.06), 7, 9, .4); village(X(.53), G0 + 86, .5, 5); tower(X(.42), G0 + 30, .42);
     } else {
       const c = Math.min(1.15, W / 1778), rx = north[0];
       wood(X(.14), G0 + 60, X(.075), 17, 95, .5, .85); wood(X(.185), G0 + 84, X(.04), 5, 14, .5, .85); for (let i = 0; i < 70; i++) { const a = X(.05 + r() * .19), b = G0 + 58 + r() * 32; line(.7, .6, a, b, a - 1, b - 5); line(.7, .6, a + 2, b, a + 3, b - 4); } tower(X(.196), G0 + 40, .5);
       // North: the road over the river, its watchtower, and villages on the plain
-      wood(X(.38), G0 + 12, X(.03), 5, 16, .3); wood(X(.47), G0 + 15, X(.05), 6, 22, .3); village(X(.372), G0 + 53, .42, 5); village(X(.375), G0 + 21, .3, 5); tower(rx + 42, G0 + 24, .5); village(X(.452), G0 + 60, .52, 7); wood(X(.505), G0 + 58, X(.02), 7, 9, .42);
+      wood(X(.38), G0 + 12, X(.03), 5, 16, .3); wood(X(.455), G0 + 13, X(.035), 5, 18, .3); village(X(.372), G0 + 53, .42, 5); village(X(.375), G0 + 21, .3, 5); tower(rx + 42, G0 + 24, .5); village(X(.452), G0 + 60, .52, 7); wood(X(.505), G0 + 58, X(.02), 7, 9, .42);
       wood(X(.63), G0 + 36, X(.03), 7, 18, .38); village(X(.575), G0 + 38, .42, 6); village(X(.725), G0 + 20, .32, 6); wood(X(.77), G0 + 13, X(.04), 5, 14, .3); wood(X(.655), G0 + 82, X(.02), 5, 8, .45); village(X(.715), G0 + 72, .5, 6); peak(X(.875), G0 + 64, 400 * c, 232);
     }
     lights.length = keepL; smokes.length = keepS; for (const [x, y, k] of glow) lights.push({ x: x - 1, y: y - 1, w: 2, h: 2, k, p: 0, far: 1 }); r = near; nib = 1;
