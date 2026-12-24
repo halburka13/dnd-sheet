@@ -32,11 +32,11 @@ const WIDE = (() => {
 })();
 
 function buildScene(g, W, town, env) {
-  const r = rng(77), lights = [], smokes = [], items = [], pick = a => a[Math.floor(r() * a.length)], lerp = (a, b, t) => a + (b - a) * t, sat = v => Math.min(1, Math.max(0, v)), snow = env.snow, m = env.month, winter = m === 11 || m < 2, autumn = m > 7 && m < 11;
+  let r = rng(77), nib = 1; const lights = [], smokes = [], items = [], pick = a => a[Math.floor(r() * a.length)], lerp = (a, b, t) => a + (b - a) * t, sat = v => Math.min(1, Math.max(0, v)), snow = env.snow, m = env.month, winter = m === 11 || m < 2, autumn = m > 7 && m < 11;
   /* ---------- From map to picture ---------- */
   // Tall screens look east-north-east from the west gate, so the city is near and the inn far; wide screens look north
   const tall = W < 1000, sa = Math.sin(.44), ca = Math.cos(.44), M = tall ? (x, y) => [x * sa + y * ca + 28, 720 - x * ca + y * sa] : (x, y) => [x, y], mapY = tall ? (x, y) => (x - 28) * ca + (y - 720) * sa : (x, y) => y;
-  const ML = Q => Q.map(p => M(...p)), MB = f => [...M(f[0], f[1]), f[2], f[3], f[4] - (tall ? Math.PI / 2 - .44 : 0)], G0 = tall ? 300 : 338;
+  const ML = Q => Q.map(p => M(...p)), MB = f => [...M(f[0], f[1]), f[2], f[3], f[4] - (tall ? Math.PI / 2 - .44 : 0)], G0 = tall ? 215 : 262;
   const MAP = !tall ? WIDE : { ...Object.fromEntries(["valley", "bank", "rise", "city", "keep", "inn", "north", "south"].map(k => [k, ML(WIDE[k])])), cliffs: WIDE.cliffs.map(ML), streets: WIDE.streets.map(ML), roads: WIDE.roads.map(q => ({ w: q.w, p: ML(q.p) })), fields: WIDE.fields.map(MB), yards: WIDE.yards.map(MB), lake: [...M(WIDE.lake[0], WIDE.lake[1]), 31, 31], trees: WIDE.trees.map(q => [...M(q[0], q[1]), q[2], q[3]]) };
   const segD = (x, y, a, b) => { const p = b[0] - a[0], q = b[1] - a[1], t = sat(((x - a[0]) * p + (y - a[1]) * q) / (p * p + q * q || 1)); return Math.hypot(x - a[0] - p * t, y - a[1] - q * t); };
   const pathD = (P, x, y) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = Math.min(d, segD(x, y, P[i - 1], P[i])); return d; };
@@ -48,7 +48,7 @@ function buildScene(g, W, town, env) {
   /* ---------- Pen and wash ---------- */
   let ox = 0, oy = 0, ok = 1;
   const at = (x, y, k, f) => { const o = [ox, oy, ok]; g.save(); g.translate(x, y); g.scale(k, k); ox += x * ok; oy += y * ok; ok *= k; f(); g.restore(); [ox, oy, ok] = o; };
-  const pen = (w = 1.15, a = 1) => { g.strokeStyle = `rgba(43,32,25,${a})`; g.lineWidth = w / ok; }, trace = (p, close) => { g.beginPath(); for (const q of p) g.lineTo(q[0], q[1]); if (close) g.closePath(); };
+  const pen = (w = 1.15, a = 1) => { g.strokeStyle = `rgba(43,32,25,${a})`; g.lineWidth = w * nib / ok; }, trace = (p, close) => { g.beginPath(); for (const q of p) g.lineTo(q[0], q[1]); if (close) g.closePath(); };
   const shape = (p, fill, w = 1.15) => { trace(p, true); if (fill) { g.fillStyle = fill; g.fill(); } if (w) { pen(w); g.stroke(); } }, line = (w, a, ...p) => { pen(w, a); g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
   const hatch = (p, gap = 3, a = .5, sl = .7) => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), h = y1 - y0; g.save(); trace(p, true); g.clip(); pen(.7, a); g.beginPath(); for (let x = x0 - h * sl; x < x1; x += gap / ok) { g.moveTo(x, y1); g.lineTo(x + h * sl, y0); } g.stroke(); g.restore(); };
   const win = (x, y, w, h) => { g.fillStyle = "#3b4152"; g.fillRect(x, y, w, h); pen(.8); g.strokeRect(x, y, w, h); lights.push({ x: ox + x * ok, y: oy + y * ok, w: w * ok, h: h * ok, k: r(), p: r() * 7 }); };
@@ -62,15 +62,15 @@ function buildScene(g, W, town, env) {
   const mountain = (x, y, w, h, c) => {
     const edge = (a, b, n, j) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, q = i && i < n ? (r() - .5) * j : 0; return [lerp(a[0], b[0], t) + q, lerp(a[1], b[1], t ** 1.12) + q * .5]; }), top = [x + (r() - .5) * w * .12, y - h];
     const l = edge(top, [x - w / 2, y], 9, w * .05), q = edge(top, [x + w / 2, y], 9, w * .05), mid = edge(top, [x + w * .1, y], 8, w * .11), body = [...l.slice().reverse(), ...q.slice(1)], dark = [...mid, ...q.slice().reverse()];
-    shape(body, c, 0); g.save(); trace(body, true); g.clip(); const cap = y - h * (snow ? .35 : .66); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x - w, y - h - 9); for (let i = 0; i <= 16; i++) g.lineTo(x - w / 2 + w * i / 16, cap + (i % 2 ? h * .09 : -h * .05) + (r() - .5) * h * .07); g.lineTo(x + w, y - h - 9); g.fill();
+    shape(body, c, 0); g.save(); trace(body, true); g.clip(); const cap = y - h * (snow ? .35 : winter ? .7 : .86); g.fillStyle = WHITE; g.beginPath(); g.moveTo(x - w, y - h - 9); for (let i = 0; i <= 16; i++) g.lineTo(x - w / 2 + w * i / 16, cap + (i % 2 ? h * .09 : -h * .05) + (r() - .5) * h * .07); g.lineTo(x + w, y - h - 9); g.fill();
     trace(dark, true); g.fillStyle = "rgba(74,66,70,.2)"; g.fill(); g.restore(); hatch(dark, 4.2, .42, -.55); line(1, .8, ...mid.flat());
     for (let i = 1; i < 6; i++) { const a = l[i + 2], k = h * (.1 + r() * .1); line(.8, .55, a[0] + w * .03, a[1] + 2, a[0] + w * .06 + k * .25, a[1] + k); } pen(1.7); trace(body); g.stroke();
   };
-  const row = (y, w, h, c, off) => { const n = Math.ceil(W / (w * .62)) + 1; Array.from({ length: n }, (_, i) => i).sort((a, b) => a * 7 % 5 - b * 7 % 5).forEach(i => { const x = (i + off) * w * .62, k = .62 + r() * .5 + .25 * Math.abs(x / W - .5); mountain(x, y, w * (.8 + r() * .5), h * k, c); }); };
-  const mw = tall ? .5 + W / 4000 : 1, mh = tall ? .8 : 1; row(G0 + 14, 300 * mw, 178 * mh, "#c3bfb6", .1); row(G0 + 28, 210 * mw, 92 * mh, snow ? "#d3cfc4" : "#b7ab8f", .45);
+  // Low hills far off, under the sky
+  for (const [k, c, f] of [[20, snow ? "#d3cfc4" : "#b9b596", 210], [11, C.high, 330]]) { const q = [[0, G0 + 20]]; for (let x = 0; x <= W + 12; x += 12) q.push([x, G0 - k * (.55 + .3 * Math.sin(x / f + k) + .2 * Math.sin(x / f * 2.7))]); q.push([W + 12, G0 + 20]); shape(q, c, 1); }
 
   // The land itself, with tufts of grass and long contour strokes
-  { const gr = g.createLinearGradient(0, G0 - 8, 0, 1000); gr.addColorStop(0, C.high); gr.addColorStop(.35, C.land); gr.addColorStop(1, C.land2); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 1000); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 9 * Math.sin(x / 130 + 1) + 5 * Math.sin(x / 47)); g.lineTo(W + 12, 1000); g.fill(); pen(1.3); g.beginPath(); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 9 * Math.sin(x / 130 + 1) + 5 * Math.sin(x / 47)); g.stroke(); }
+  { const gr = g.createLinearGradient(0, G0 - 8, 0, 1000); gr.addColorStop(0, C.high); gr.addColorStop(.35, C.land); gr.addColorStop(1, C.land2); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 1000); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 3 * Math.sin(x / 130 + 1) + 1.5 * Math.sin(x / 47)); g.lineTo(W + 12, 1000); g.fill(); pen(1.3); g.beginPath(); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, G0 + 3 * Math.sin(x / 130 + 1) + 1.5 * Math.sin(x / 47)); g.stroke(); }
   for (let i = 0; i < 70; i++) { const y = G0 + 82 + r() * (580 + 338 - G0), x = r() * W, w = 40 + r() * 120; line(.8, .22, x, y, x + w * .3, y - 4, x + w * .7, y - 5, x + w, y - 1); }
   for (let i = 0; i < W * .9; i++) { const y = G0 + 22 + r() * (978 - G0), x = r() * W, k = .5 + (y - 360) / 800; line(.8, .42, x - 3 * k, y - 3 * k, x - k, y); line(.8, .42, x, y - 5 * k, x, y); line(.8, .42, x + 3 * k, y - 3.5 * k, x + k, y); }
 
@@ -194,13 +194,52 @@ function buildScene(g, W, town, env) {
 
   // Trees from the map, then woods on the high ground and along the near edge
   for (const [x0, y0, n, R] of MAP.trees) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * R, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d; if (!free(x, y, 3) || roadD(x, y) < 4) continue; const h = 17 + r() * 8, c = pick(LEAF), f = r() < .14; place(x, y, () => f ? fir(h * 1.15, pick(FIR)) : oak(h, c)); spots.push([x, y, 3]); }
-  for (let i = 0; i < 2600; i++) { const y = tall ? -110 + r() * 900 : -200 + Math.sqrt(r()) * 640, x = 508 + (r() - .5) * W / S(y) * 1.02, d = polyD(MAP.valley, x, y), n = Math.sin(x / 61 + y / 43) + Math.sin(x / 27 - y / 35) * .7 + Math.sin(x / 140) * .6; if (d < 7 && (tall || y > -75) || roadD(x, y) < 9 || n < (d < 7 ? .5 : .05 - d / 260) || !free(x, y, 1) || P(x, y)[1] < G0 + 14) continue; const h = 17 + r() * 9, f = r() < .8; place(x, y, () => f ? fir(h, pick(FIR)) : oak(h * .9, pick(LEAF))); spots.length < 1500 && spots.push([x, y, 3.2]); }
+  for (let i = 0; i < 2600; i++) { const y = tall ? -110 + r() * 900 : -200 + Math.sqrt(r()) * 640, x = 508 + (r() - .5) * W / S(y) * 1.02, d = polyD(MAP.valley, x, y), n = Math.sin(x / 61 + y / 43) + Math.sin(x / 27 - y / 35) * .7 + Math.sin(x / 140) * .6; if (!tall && y < -72 || d < 7 || roadD(x, y) < 9 || n < (d < 7 ? .5 : .05 - d / 260) || !free(x, y, 1) || P(x, y)[1] < G0 + 14) continue; const h = 17 + r() * 9, f = r() < .8; place(x, y, () => f ? fir(h, pick(FIR)) : oak(h * .9, pick(LEAF))); spots.length < 1500 && spots.push([x, y, 3.2]); }
   for (let i = 0; i < 60; i++) { const [x, y] = M(-60 + r() * 1150, 30 + r() * 600); if (polyD(MAP.valley, x, y) > -12 || cityD(x, y) < 14 || innD(x, y) < 14 || roadD(x, y) < 5 || !free(x, y, 7)) continue; const c = pick(LEAF), h = 7 + r() * 5; place(x, y, () => oak(h, c)); }
   for (let i = 0; i < 90; i++) { const x = r() * W, e = Math.abs(x / W - .46) * 2, y = 1004 - e * e * 64 + r() * 34, h = (32 + e * 34 + r() * 18) * (tall ? .75 : 1); if (r() > .25 + e * .8 || !tall && Math.abs(x - flat(815, 700)[0]) < 60) continue; items.push({ y, f: () => at(x, y, 1, () => r() < .45 ? fir(h * 1.2, pick(FIR)) : oak(h, pick(LEAF))) }); }
+  /* ---------- The country around, from the area map ---------- */
+  // Wide screens look north: the mountains and Evermare Swamp lie west, Griffon's Peak east. Tall screens look at Griffon's Peak
+  {
+    const near = r, keepL = lights.length, keepS = smokes.length, glow = []; r = rng(31); nib = .72;
+    const small = (x, y, k, f) => at(x, y, k * fit ** .5, f), soil = (x, y, rx, ry, c, n = 26) => { for (const [q, a] of [[1.22, .35], [1, .55], [.76, .8]]) { g.beginPath(); for (let i = 0; i <= n; i++) { const t = i % n / n * 6.2832, k = q * (1 + .1 * Math.sin(t * 5 + x) + .07 * Math.sin(t * 9 + y)); g.lineTo(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k); } g.globalAlpha = a; g.fillStyle = c; g.fill(); } g.globalAlpha = 1; };
+    const curve = Q => { const o = []; for (let i = 0; i < Q.length - 1; i++) { const a = Q[Math.max(0, i - 1)], b = Q[i], c = Q[i + 1], d = Q[Math.min(Q.length - 1, i + 2)]; for (let j = 0; j < 14; j++) { const t = j / 14; o.push([0, 1, 2].map(n => n === 2 ? lerp(b[2], c[2], t) : .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3))); } } o.push(Q[Q.length - 1]); return o; };
+    const ribbon = (Q, c, edge) => { const o = curve(Q); for (const pass of [0, 1]) { g.strokeStyle = pass ? c : INK; for (let i = 1; i < o.length; i++) { g.lineWidth = o[i][2] + (pass ? 0 : edge); g.beginPath(); g.moveTo(o[i - 1][0], o[i - 1][1]); g.lineTo(o[i][0], o[i][1]); g.stroke(); } } return o; };
+    const WATER = snow ? "#a9bfc0" : "#93b0ab", river = Q => { const o = ribbon(Q, WATER, 1.7); for (let i = 4; i < o.length; i += 5) if (o[i][2] > 4) line(.7, .4, o[i][0] - 5, o[i][1] + (r() - .5) * o[i][2] * .4, o[i][0] + 5, o[i][1] + (r() - .5) * o[i][2] * .4); }, road = Q => ribbon(Q, C.dirt, 1.5);
+    const pool = (x, y, rx, ry) => { g.beginPath(); for (let i = 0; i <= 30; i++) { const t = i % 30 / 30 * 6.2832, k = 1 + .09 * Math.sin(t * 3 + x) + .05 * Math.sin(t * 7); g.lineTo(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k); } g.fillStyle = WATER; g.fill(); pen(1.3); g.stroke(); for (let i = 0; i < rx / 6; i++) { const a = x + (r() - .5) * rx * 1.2, b = y + (r() - .5) * ry; line(.7, .4, a, b, a + 7, b); } };
+    const wood = (x, y, rx, ry, n, k, p = .6) => { const o = Array.from({ length: n }, () => { const a = r() * 6.2832, d = Math.sqrt(r()); return [x + Math.cos(a) * d * rx, y + Math.sin(a) * d * ry]; }).sort((a, b) => a[1] - b[1]); for (const q of o) small(q[0], q[1], k * (.85 + r() * .3), () => r() < p ? fir(24, pick(FIR)) : oak(21, pick(LEAF))); };
+    const village = (x, y, k, n = 6) => { const o = Array.from({ length: n }, (_, i) => [x + ((i + .5) / n - .5) * n * 17 * k + (r() - .5) * 8 * k, y + ((i * 3 % n) / n - .5) * 24 * k]).sort((a, b) => a[1] - b[1]); for (const q of o) { small(q[0], q[1], k, () => house(0)); if (r() < .8) glow.push([q[0] + 2, q[1] - 5 * k, .32 + r() * .6]); } };
+    const tower = (x, y, k) => { small(x, y, k, () => round(7.5, 34, { cap: 0, crown: 6 })); glow.push([x, y - 27 * k, .95]); };
+    const bare = snow ? "#cdc4b4" : "#a98f66", peak = (x, y, w, h) => { soil(x, y - 6, w * .66, 26, bare); mountain(x - w * .3, y - 9, w * .46, h * .4, "#a88e6f"); mountain(x + w * .32, y - 8, w * .44, h * .46, "#a88e6f"); mountain(x, y, w, h, "#b0967a");
+      for (const e of [-.4, -.3, -.2, -.08, .16, .26, .36]) { let a = x + e * w * .16, b = y - h * (.84 - Math.abs(e) * .5), k = .7; for (let i = 0; i < 6; i++) { const u = a + e * w * .13 + (r() - .5) * w * .035, v = b + h * .115; line(1, k, a, b, u, v); line(.8, k * .7, u, v, u - Math.sign(e) * w * .025, v + h * .05); a = u; b = v; k -= .06; } } // ridges running down from the summit
+      mountain(x - w * .17, y + 5, w * .36, h * .27, "#a88e6f"); mountain(x + w * .2, y + 6, w * .3, h * .2, "#a88e6f"); soil(x, y + 8, w * .6, 7, bare); for (let i = 0; i < 90; i++) { const a = x + (r() - .5) * w * 1.25, b = y + 1 + r() * 16, s = 1.2 + r() * 3.6; shape([[a - s, b], [a - s * .4, b - s], [a + s * .6, b - s * .8], [a + s, b]], "#b39c80", .8); } };
+    if (tall) {
+      const X = f => f * W;
+      wood(X(.09), G0 + 14, X(.12), 6, 26, .3); village(X(.47), G0 + 16, .3, 5);
+      river([[X(-.03), G0 + 58, 9], [X(.07), G0 + 50, 8], [X(.13), G0 + 40, 6], [X(.22), G0 + 37, 4], [X(.28), G0 + 33, 1.5]]);
+      road([[X(.36), G0 + 100, 7], [X(.33), G0 + 76, 5.5], [X(.39), G0 + 56, 4.5], [X(.4), G0 + 40, 3.4], [X(.33), G0 + 24, 2.4], [X(.36), G0 + 8, 1.4]]); road([[X(.39), G0 + 55, 4.4], [X(.5), G0 + 45, 3.8], [X(.6), G0 + 30, 2.6], [X(.72), G0 + 12, 1.4]]);
+      peak(X(.76), G0 + 62, 330 * fit ** .3, 225); village(X(.2), G0 + 62, .46, 6); wood(X(.27), G0 + 70, X(.05), 6, 9, .42); wood(X(.5), G0 + 66, X(.06), 7, 9, .4); village(X(.53), G0 + 86, .5, 5); tower(X(.42), G0 + 30, .42);
+    } else {
+      const X = f => f * W, c = Math.min(1.15, W / 1778), [rx, ry] = P(203, -186);
+      // West: the range, with the swamp and its lake at its feet
+      for (const [x, y, w, h] of [[.13, 12, 210, 88], [.035, 16, 280, 150], [.18, 20, 170, 58], [.085, 30, 270, 168], [-.005, 40, 300, 196], [.142, 38, 200, 84], [.05, 56, 230, 98]]) mountain(X(x), G0 + y, w * c, h, "#bda384");
+      soil(X(.15), G0 + 66, X(.125), 25, snow ? "#c3c4b4" : "#86825a"); pool(X(.205), G0 + 70, X(.033), 9); pool(X(.1), G0 + 80, X(.02), 5);
+      road([[X(.19), G0 + 36, 3], [X(.25), G0 + 30, 2.6], [X(.29), G0 + 18, 2], [X(.3), G0 + 4, 1.2]]);
+      river([[X(.215), G0 + 64, 8], [X(.245), G0 + 48, 6], [X(.262), G0 + 34, 4.4], [X(.25), G0 + 20, 3], [X(.268), G0 + 4, 1.4]]);
+      river([[X(.225), G0 + 71, 11], [X(.265), G0 + 75, 11], [X(.3), G0 + 66, 10], [rx - 50, G0 + 40, 8], [rx + 6, G0 + 31, 7], [rx + 90, G0 + 31, 6], [rx + 170, G0 + 25, 4], [rx + 215, G0 + 24, 1.5]]);
+      wood(X(.14), G0 + 60, X(.075), 17, 95, .5, .85); wood(X(.185), G0 + 84, X(.04), 5, 14, .5, .85); for (let i = 0; i < 70; i++) { const a = X(.05 + r() * .19), b = G0 + 58 + r() * 32; line(.7, .6, a, b, a - 1, b - 5); line(.7, .6, a + 2, b, a + 3, b - 4); } tower(X(.196), G0 + 40, .5);
+      // North: the road over the river, its watchtower, and villages on the plain
+      road([[rx, ry + 3, 5.4], [rx - 6, G0 + 31, 4.6], [rx + 14, G0 + 20, 3], [rx + 8, G0 + 10, 2], [rx + 14, G0 + 3, 1.2]]); { const x = rx - 5, y = G0 + 31; shape([[x - 6, y + 5], [x + 6, y + 5], [x + 5, y - 5], [x - 5, y - 5]], WOOD[2], 1); for (const s of [-1, 1]) line(1.3, 1, x + s * 6, y + 5, x + s * 6, y + 1, x + s * 5, y - 8, x + s * 5, y - 5); }
+      wood(X(.38), G0 + 12, X(.03), 5, 16, .3); wood(X(.47), G0 + 15, X(.05), 6, 22, .3); pool(X(.41), G0 + 9, X(.012), 2.6); village(X(.3), G0 + 44, .4, 5); village(X(.375), G0 + 21, .3, 5); tower(rx + 42, G0 + 24, .5); village(X(.44), G0 + 60, .52, 7); wood(X(.49), G0 + 58, X(.02), 7, 9, .42);
+      // East: the road forks towards two villages and runs on past Griffon's Peak
+      road([[...P(203.5, -42), 6.5], [X(.4), G0 + 108, 6.3], [X(.5), G0 + 101, 6], [X(.575), G0 + 86, 5.6], [X(.63), G0 + 68, 5], [X(.68), G0 + 52, 4.2], [X(.7), G0 + 38, 3.4], [X(.69), G0 + 24, 2.6], [X(.63), G0 + 12, 1.8], [X(.62), G0 + 3, 1.2]]); road([[X(.68), G0 + 52, 4.2], [X(.74), G0 + 44, 3.6], [X(.8), G0 + 30, 2.6], [X(.86), G0 + 10, 1.4]]);
+      wood(X(.6), G0 + 34, X(.035), 8, 18, .38); village(X(.575), G0 + 38, .42, 6); village(X(.725), G0 + 20, .32, 6); wood(X(.77), G0 + 13, X(.04), 5, 14, .3); wood(X(.65), G0 + 72, X(.02), 6, 8, .45); village(X(.715), G0 + 72, .5, 6); peak(X(.875), G0 + 64, 400 * c, 232);
+    }
+    lights.length = keepL; smokes.length = keepS; for (const [x, y, k] of glow) lights.push({ x: x - 1, y: y - 1, w: 2, h: 2, k, p: 0, far: 1 }); r = near; nib = 1;
+  }
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
 
   // Keep only windows that can be seen: one covered by something in front no longer has the window colour (#3b4152)
   const z = g.getTransform().a, cw = g.canvas.width, ch = g.canvas.height, px = g.getImageData(0, 0, cw, ch).data;
-  const seen = lights.filter(l => { const X = Math.floor((l.x + l.w / 2) * z), Y = Math.floor((l.y + l.h / 2) * z), i = (Y * cw + X) * 4; if (X < 0 || X >= cw || Y < 0 || Y >= ch) return false; return !l.k || Math.abs(px[i] - 59) < 20 && Math.abs(px[i + 1] - 65) < 20 && Math.abs(px[i + 2] - 82) < 20; });
+  const seen = lights.filter(l => { const X = Math.floor((l.x + l.w / 2) * z), Y = Math.floor((l.y + l.h / 2) * z), i = (Y * cw + X) * 4; if (X < 0 || X >= cw || Y < 0 || Y >= ch) return false; return !l.k || l.far || Math.abs(px[i] - 59) < 20 && Math.abs(px[i + 1] - 65) < 20 && Math.abs(px[i + 2] - 82) < 20; });
   return { lights: seen, smokes, lake, water, horizon: G0 };
 }

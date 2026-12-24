@@ -113,7 +113,8 @@ function makeClouds() {
     for (let a = 0; a < 7; a++) curls.push([w * (.14 + r() * .7), h * (.55 + r() * .4), 7 + r() * 13]); return { w, h, top, curls, tint: "", k: document.createElement("canvas"), x: r() * (W + 700), y: 26 + r() * 200, v: .5 + r(), need: 4 + i * 6 };
   });
 }
-const orb = b => [W * (.5 + b.ha / Math.PI * .84), (scene.horizon + 7) - Math.sign(b.alt) * Math.sqrt(Math.abs(Math.sin(b.alt * Math.PI / 180))) * (scene.horizon - 43)];
+// East is on the right: the sun and moon rise by Griffon's Peak and set over the western mountains
+const orb = b => [W * (.5 - b.ha / Math.PI * .84), (scene.horizon + 7) - Math.sign(b.alt) * Math.sqrt(Math.abs(Math.sin(b.alt * Math.PI / 180))) * (scene.horizon - 43)];
 function inkCloud(k, tint, edge) {
   const P = 14; k.tint = tint; k.k.width = (k.w + P * 2) * S; k.k.height = (k.h + P * 3) * S; const g = k.k.getContext("2d"); g.scale(S, S); g.translate(P, P * 2); g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(...k.top[0]);
   for (let i = 1; i < k.top.length; i++) { const a = k.top[i - 1], b = k.top[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2 + (b[1] - a[1]) * .5, Math.max(-P * 1.6, (a[1] + b[1]) / 2 - d * .62), ...b); } g.quadraticCurveTo(k.w * .75, k.h + 7, k.w * .5, k.h + 2); g.quadraticCurveTo(k.w * .25, k.h + 7, ...k.top[0]); g.closePath(); g.fillStyle = tint; g.fill(); g.strokeStyle = edge; g.lineWidth = 1.5; g.stroke();
@@ -188,8 +189,10 @@ $("out").onclick = async () => { await sb.auth.signOut({ scope: "local" }); $("s
 $("pick").onchange = () => { store.set("pick", $("pick").value); useTown(); };
 
 /* ---------- Start ---------- */
-refresh(); started = true; addEventListener("resize", () => { refresh(); if (paused) tick(); }); setInterval(() => { if (!paused) refresh(); }, 30e3);
-if (Q.has("still")) { const still = () => draw(+Q.get("still") || 12, .03); still(); setInterval(still, 500); } else tick(); // while paused this draws one picture and stops
+const still = Q.has("still") && (() => draw(+Q.get("still") || 12, .03)), redraw = still || (() => { clearTimeout(timer); tick(); });
+refresh(); started = true; redraw(); if (still) setInterval(still, 500); // while paused this draws one picture and stops
+addEventListener("resize", () => { refresh(); redraw(); }); // resizing wipes the layers, so draw again before anything is shown
+setInterval(() => { if (!paused) refresh(); }, 30e3);
 loadWeather().then(() => { if (paused) tick(); }); setInterval(() => { if (!paused) loadWeather(); }, 15 * 60e3);
 // Same sign-in as the character and town apps. The sync library is only loaded once it is needed: when signed in, or when the settings are used
 let syncing = false;
