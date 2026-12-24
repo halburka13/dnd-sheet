@@ -1,5 +1,5 @@
 // Time, weather, town data and everything that moves.
-// Test with ?hour=22&weather=rain|storm|snow|fog|cloud|clear&status=Done&demo=all&dragon=1&still=1
+// Test with ?hour=22&weather=rain|storm|snow|fog|cloud|clear&status=Done&demo=all&still=1
 "use strict";
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // Three layers: the sky (clouds, sun, stars), the land (drawn once, then left alone) and whatever moves in front of it
@@ -124,12 +124,12 @@ let flash = 0, nextFlash = 3, last = 0, lastSky = -1e9, timer = 0, paused = !!wi
 // Drawn at the pace of old hand animation: 8 pictures a second, 12 while something flies past, 20 in rain or snow, and the sky only 3. Nothing runs while paused.
 function tick() {
   timer = 0; const ms = performance.now(), dt = Math.min(.5, (ms - last) / 1000); last = ms;
-  try { draw(ms / 1000, dt); } finally { if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : dragonAt(ms / 1000) != null || birdsAt(ms / 1000) != null ? 83 : 125); } // one failed picture must not stop the rest
+  try { draw(ms / 1000, dt); } finally { if (!paused) timer = setTimeout(tick, w0.rain || w0.isSnow ? 50 : birdsAt(ms / 1000) != null ? 83 : 125); } // one failed picture must not stop the rest
 }
 function setPaused(on) { on = !!on; if (on === paused) return; paused = on; clearTimeout(timer); timer = 0; if (!on && started) { refresh(); if (performance.now() - wxTime > 15 * 60e3) loadWeather(); tick(); } }
 Object.defineProperty(window, "wpPause", { get: () => paused, set: setPaused }); // the Windows and Android apps set this while the wallpaper can't be seen
 function draw(t, dt) {
-  const flying = dragonAt(t) != null || birdsAt(t) != null, sinceSky = t - lastSky;
+  const flying = birdsAt(t) != null, sinceSky = t - lastSky;
   if (dirty || flying || sinceSky > .33 || sinceSky < 0) { lastSky = t; dirty = false; c = skyG; c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; drawSky(t, Math.min(1, Math.max(0, sinceSky))); }
   c = fxG; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxC.width, fxC.height); c.setTransform(FS, 0, 0, FS, -box[0] * FS, -box[1] * FS); drawFront(t); drawWeather(t, dt);
 }
@@ -151,7 +151,7 @@ function drawSky(t, dt) {
   const cc = [0, 1, 2].map(i => mix(L[1][i], [250, 244, 228][i] - w0.rain * 95, .8 * L.bright)), tint = rgb(cc.map(v => Math.round(v / 6) * 6));
   const edge = rgb([0, 1, 2].map(i => mix([20, 22, 36][i], [70, 58, 50][i], L.bright))); for (const k of clouds) { if (k.need > w0.cloud) continue; k.x = (k.x + dt * (1.5 + wind * .25) * k.v) % (W + 900); if (k.tint !== tint) inkCloud(k, tint, edge); c.drawImage(k.k, k.x - 460, k.y, k.k.width / S, k.k.height / S); }
   c.globalAlpha = 1;
-  dragon(t); birds(t);
+  birds(t);
 }
 function drawFront(t) {
   const wind = w0.wind || 5;
@@ -171,13 +171,6 @@ function drawWeather(t, dt) {
 }
 const birdsAt = t => { const u = t % 95 / 40; return u > 1 || L.bright <= .6 || w0.rain || w0.isSnow ? null : u; };
 function birds(t) { const u = birdsAt(t); if (u == null) return; c.strokeStyle = rgb(L[0].map(v => v * .4), .7); c.lineWidth = 1.4; for (let i = 0; i < 7; i++) { const x = W * (1.1 - u * 1.25) + Math.abs(i - 3) * 13, y = scene.horizon - 48 + (i - 3) * 8 + 20 * Math.sin(u * 7), f = 3.4 * Math.sin(t * 7 + i); c.beginPath(); c.moveTo(x - 5.4, y - f); c.quadraticCurveTo(x - 1.8, y - 1.8, x, y); c.quadraticCurveTo(x + 1.8, y - 1.8, x + 5.4, y - f); c.stroke(); } }
-const dragonAt = t => { const u = Q.has("dragon") ? (t % 30) / 30 : (t % 600 - 240) / 34; return u < 0 || u > 1 ? null : u; };
-function dragon(t) { // crosses the sky about once every ten minutes
-  const u = dragonAt(t); if (u == null) return;
-  const x = -120 + u * (W + 240), y = scene.horizon - 100 + 50 * Math.sin(u * 6), f = Math.sin(t * 3.2); c.save(); c.translate(x, y); c.rotate(Math.cos(u * 6) * .14); c.scale(.36, .36); c.fillStyle = rgb(L[0].map(v => v * .3)); c.beginPath();
-  c.moveTo(66, -11); c.lineTo(50, -19); c.lineTo(36, -29); c.lineTo(42, -16); c.quadraticCurveTo(28, -6, 12, -8); c.quadraticCurveTo(-22, -10, -78, 8); c.lineTo(-92, 2); c.lineTo(-88, 16); c.lineTo(-74, 13); c.quadraticCurveTo(-16, 12, 14, 6); c.quadraticCurveTo(34, 4, 46, -8); c.closePath(); c.fill();
-  for (const [o, k] of [[6, 1], [-4, .8]]) { c.beginPath(); c.moveTo(o + 12, -4); c.lineTo(o + 2, -58 * f * k - 10); c.lineTo(o - 46, -44 * f * k); c.quadraticCurveTo(o - 34, -18 * f, o - 27, -20 * f * k); c.quadraticCurveTo(o - 20, -6 * f, o - 14, 2); c.closePath(); c.fill(); } c.restore();
-}
 
 /* ---------- Settings ---------- */
 let sleep; addEventListener("pointermove", () => { document.body.classList.add("awake"); clearTimeout(sleep); sleep = setTimeout(() => document.body.classList.remove("awake"), 2500); });
