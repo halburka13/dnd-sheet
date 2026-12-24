@@ -198,7 +198,7 @@ function buildScene(g, W, town, env) {
   for (let i = 0; i < 60; i++) { const [x, y] = M(-60 + r() * 1150, 30 + r() * 600); if (polyD(MAP.valley, x, y) > -12 || cityD(x, y) < 14 || innD(x, y) < 14 || roadD(x, y) < 5 || !free(x, y, 7)) continue; const c = pick(LEAF), h = 7 + r() * 5; place(x, y, () => oak(h, c)); }
   for (let i = 0; i < 90; i++) { const x = r() * W, e = Math.abs(x / W - .46) * 2, y = 1004 - e * e * 64 + r() * 34, h = (32 + e * 34 + r() * 18) * (tall ? .75 : 1); if (r() > .25 + e * .8 || !tall && Math.abs(x - flat(815, 700)[0]) < 60) continue; items.push({ y, f: () => at(x, y, 1, () => r() < .45 ? fir(h * 1.2, pick(FIR)) : oak(h, pick(LEAF))) }); }
   /* ---------- The country around, from the area map ---------- */
-  // Wide screens look north: the mountains and Evermare Swamp lie west, Griffon's Peak east. Tall screens look at Griffon's Peak
+  // Wide screens look north: the mountains and Evermore Swamp lie west, Griffon's Peak east. Tall screens look at Griffon's Peak
   {
     const near = r, keepL = lights.length, keepS = smokes.length, glow = []; r = rng(31); nib = .72;
     const small = (x, y, k, f) => at(x, y, k * fit ** .5, f), soil = (x, y, rx, ry, c, n = 26) => { for (const [q, a] of [[1.22, .35], [1, .55], [.76, .8]]) { g.beginPath(); for (let i = 0; i <= n; i++) { const t = i % n / n * 6.2832, k = q * (1 + .1 * Math.sin(t * 5 + x) + .07 * Math.sin(t * 9 + y)); g.lineTo(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k); } g.globalAlpha = a; g.fillStyle = c; g.fill(); } g.globalAlpha = 1; };
